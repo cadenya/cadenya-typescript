@@ -1,7 +1,7 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { Stream } from '../core/sse.js';
-import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
+import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
 export interface ObjectiveListParams {
     /**
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
@@ -199,6 +199,59 @@ export interface ObjectiveRetrieveDiagnosticsParams {
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
      */
     workspaceId?: string;
+}
+export interface ObjectiveListElicitationsParams {
+    /**
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+    /**
+     * Maximum number of results to return
+     */
+    limit?: number;
+    /**
+     * Pagination cursor from previous response
+     */
+    cursor?: string;
+    /**
+     * Filter by the tool call that is waiting on the elicitations
+     */
+    toolCallId?: string;
+    /**
+     * Filter by elicitation state. Useful for polling the elicitations that
+     *  still need a response (OBJECTIVE_ELICITATION_STATE_PENDING).
+     */
+    state?: ObjectiveServiceListObjectiveElicitationsState;
+}
+export interface ObjectiveRetrieveElicitationParams {
+    /**
+     * The ID of the elicitation to retrieve
+     */
+    elicitationId: string;
+    /**
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+}
+export interface ObjectiveRespondToElicitationParams {
+    /**
+     * The ID of the elicitation to respond to
+     */
+    elicitationId: string;
+    /**
+     * The responder's choice.
+     */
+    action: RespondToObjectiveElicitationRequestAction2;
+    /**
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+    /**
+     * The input to submit. Required when action is ELICITATION_ACTION_ACCEPT
+     *  and must match the elicitation's requested schema. Must be unset for any
+     *  other action.
+     */
+    content?: Record<string, unknown>;
 }
 export interface ObjectiveListEventsParams {
     /**
@@ -593,6 +646,36 @@ export declare class Objectives {
      * ```
      */
     retrieveDiagnostics(objectiveId: string, params?: ObjectiveRetrieveDiagnosticsParams, options?: RequestOptions): APIPromise<GetObjectiveDiagnosticsResponse>;
+    /**
+     * List objective elicitations
+     *
+     * @example
+     * ```ts
+     * const page = await client.objectives.listElicitations('objective_123');
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    listElicitations(objectiveId: string, params?: ObjectiveListElicitationsParams, options?: RequestOptions): Promise<Page<ObjectiveElicitation>>;
+    /**
+     * Get an objective elicitation by ID
+     *
+     * @example
+     * ```ts
+     * const objectiveElicitation = await client.objectives.retrieveElicitation('objective_123', { elicitationId: 'elicitation_123' });
+     * ```
+     */
+    retrieveElicitation(objectiveId: string, params: ObjectiveRetrieveElicitationParams, options?: RequestOptions): APIPromise<ObjectiveElicitation>;
+    /**
+     * Respond to an elicitation
+     *
+     * @example
+     * ```ts
+     * const objectiveElicitation = await client.objectives.respondToElicitation('objective_123', { elicitationId: 'elicitation_123', action: 'ELICITATION_ACTION_ACCEPT' });
+     * ```
+     */
+    respondToElicitation(objectiveId: string, params: ObjectiveRespondToElicitationParams, options?: RequestOptions): APIPromise<ObjectiveElicitation>;
     /**
      * List objective events
      *

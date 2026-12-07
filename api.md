@@ -528,6 +528,21 @@ Get objective context usage
 ```ts
 client.objectives.retrieveDiagnostics(objectiveId: string, params?: ObjectiveRetrieveDiagnosticsParams, options?: RequestOptions): APIPromise<GetObjectiveDiagnosticsResponse>
 ```
+List objective elicitations
+
+```ts
+client.objectives.listElicitations(objectiveId: string, params?: ObjectiveListElicitationsParams, options?: RequestOptions): Promise<Page<ObjectiveElicitation>>
+```
+Get an objective elicitation by ID
+
+```ts
+client.objectives.retrieveElicitation(objectiveId: string, params: ObjectiveRetrieveElicitationParams, options?: RequestOptions): APIPromise<ObjectiveElicitation>
+```
+Respond to an elicitation
+
+```ts
+client.objectives.respondToElicitation(objectiveId: string, params: ObjectiveRespondToElicitationParams, options?: RequestOptions): APIPromise<ObjectiveElicitation>
+```
 List objective events
 
 ```ts
