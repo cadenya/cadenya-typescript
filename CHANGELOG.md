@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/cadenya/cadenya-typescript/compare/v1.10.0...v1.11.0) (2026-12-07)
+
+
+### Features
+
+* tool elicitations, long-running tool tasks, and the sub-agent events setting ([#192](https://github.com/cadenya/cadenya-typescript/issues/192)) ([790f404](https://github.com/cadenya/cadenya-typescript/commit/790f404b4e7e0f0aa667d8caac77887b5ae4a35d))
+
 ## [1.10.0](https://github.com/cadenya/cadenya-typescript/compare/v1.9.0...v1.10.0) (2026-11-23)
 
 
