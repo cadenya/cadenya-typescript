@@ -808,6 +808,19 @@ export interface AgentVariationInfo {
 }
 
 /**
+ * Which events of this agent's sub-agents appear on the event stream and
+ *  history of its own widget conversations. Unset means none.
+ * 
+ *  The setting covers the sub-agents an objective starts directly. A
+ *  sub-agent's own sub-agents surface only while every agent on the path
+ *  also sets it, and at the lowest level on that path. It is read when an
+ *  objective starts: changing it does not affect objectives already
+ *  running. A session that can see a sub-agent's event can also act on it
+ *  (approve or deny the tool call, answer the request for input).
+ */
+export type AgentVariationSpecSubAgentEvents = 'SUB_AGENT_EVENTS_UNSPECIFIED' | 'SUB_AGENT_EVENTS_NONE' | 'SUB_AGENT_EVENTS_INTERACTIVE' | 'SUB_AGENT_EVENTS_ALL';
+
+/**
  * AgentVariationSpec defines the complete operational configuration for a
  *  variation, including assignments. Reads always populate both assignment lists,
  *  even when include_info is false. Create and update validate and persist the
@@ -870,6 +883,18 @@ export interface AgentVariationSpec {
    *  spec.memory_layer_assignments replaces the entire list; empty clears it.
    */
   memoryLayerAssignments?: Array<VariationMemoryLayerAssignment>;
+  /**
+   * Which events of this agent's sub-agents appear on the event stream and
+   *  history of its own widget conversations. Unset means none.
+   * 
+   *  The setting covers the sub-agents an objective starts directly. A
+   *  sub-agent's own sub-agents surface only while every agent on the path
+   *  also sets it, and at the lowest level on that path. It is read when an
+   *  objective starts: changing it does not affect objectives already
+   *  running. A session that can see a sub-agent's event can also act on it
+   *  (approve or deny the tool call, answer the request for input).
+   */
+  subAgentEvents?: AgentVariationSpecSubAgentEvents;
 }
 
 /**
@@ -2383,6 +2408,11 @@ export interface ListObjectiveContextWindowsResponse {
   pagination?: Page;
 }
 
+export interface ListObjectiveElicitationsResponse {
+  items: Array<ObjectiveElicitation>;
+  pagination?: Page;
+}
+
 export interface ListObjectiveEventsResponse {
   items: Array<ObjectiveEvent>;
   pagination?: Page;
@@ -3164,6 +3194,89 @@ export interface ObjectiveDiagnostics {
   cachedInputTokens: number;
 }
 
+export type ObjectiveElicitationState = 'OBJECTIVE_ELICITATION_STATE_UNSPECIFIED' | 'OBJECTIVE_ELICITATION_STATE_CREATED' | 'OBJECTIVE_ELICITATION_STATE_PENDING' | 'OBJECTIVE_ELICITATION_STATE_RESPONDED' | 'OBJECTIVE_ELICITATION_STATE_EXPIRED' | 'OBJECTIVE_ELICITATION_STATE_CANCELLED';
+
+/**
+ * ObjectiveElicitation is one request for input that a tool's server made
+ *  while a tool call was running. The tool call waits until every elicitation
+ *  of its current turn has a response, then runs again with the responses.
+ */
+export interface ObjectiveElicitation {
+  metadata: OperationMetadata;
+  data: ObjectiveElicitationData;
+  state: ObjectiveElicitationState;
+  /**
+   * The response, set once the elicitation is responded.
+   */
+  response?: ObjectiveElicitationResponse;
+  info?: ObjectiveElicitationInfo;
+}
+
+export type ObjectiveElicitationDataMode = 'ELICITATION_MODE_UNSPECIFIED' | 'ELICITATION_MODE_FORM';
+
+/**
+ * ObjectiveElicitationData is the request as the tool's server sent it.
+ */
+export interface ObjectiveElicitationData {
+  /**
+   * The tool call that is waiting on this elicitation.
+   */
+  toolCallId: string;
+  /**
+   * Which round of the tool call this elicitation belongs to, starting at 1.
+   *  A server may ask again after it receives the responses of a round.
+   */
+  turnSequence: number;
+  /**
+   * The server's own identifier for this request within its round.
+   */
+  requestKey: string;
+  mode: ObjectiveElicitationDataMode;
+  /**
+   * The server's prompt to show the responder.
+   */
+  message: string;
+  /**
+   * A JSON schema of the input to collect. It has top-level properties only.
+   */
+  requestedSchema?: Record<string, unknown>;
+}
+
+/**
+ * ObjectiveElicitationInfo holds the timestamps of the elicitation's lifecycle.
+ */
+export interface ObjectiveElicitationInfo {
+  /**
+   * When the elicitation became open for a response.
+   */
+  openedAt?: string;
+  /**
+   * When the response was recorded.
+   */
+  respondedAt?: string;
+  /**
+   * When the elicitation expires if it has no response.
+   */
+  expiresAt?: string;
+}
+
+export type ObjectiveElicitationResponseAction = 'ELICITATION_ACTION_UNSPECIFIED' | 'ELICITATION_ACTION_ACCEPT' | 'ELICITATION_ACTION_DECLINE' | 'ELICITATION_ACTION_CANCEL';
+
+/**
+ * ObjectiveElicitationResponse is what the responder chose and submitted.
+ */
+export interface ObjectiveElicitationResponse {
+  action: ObjectiveElicitationResponseAction;
+  /**
+   * The submitted input. Set only when action is ELICITATION_ACTION_ACCEPT.
+   */
+  content?: Record<string, unknown>;
+  /**
+   * The profile that responded.
+   */
+  respondedBy?: Profile;
+}
+
 /**
  * Episodic is used to configure the episodic memory for the objective
  */
@@ -3260,7 +3373,11 @@ export type ObjectiveEventData =
   | ObjectiveEventData_Heartbeat
   | ObjectiveEventData_Interrupted
   | ObjectiveEventData_AssistantMessageDelta
-  | ObjectiveEventData_ReasoningDelta;
+  | ObjectiveEventData_ReasoningDelta
+  | ObjectiveEventData_ToolElicitationRequested
+  | ObjectiveEventData_ToolElicitationResponded
+  | ObjectiveEventData_ToolTaskStarted
+  | ObjectiveEventData_ToolTaskFinished;
 
 export interface ObjectiveEventInfo {
   objective?: OperationMetadata;
@@ -3511,7 +3628,7 @@ export interface ObjectiveTool {
  */
 export type ObjectiveToolCallStatus = 'TOOL_CALL_STATUS_UNSPECIFIED' | 'TOOL_CALL_STATUS_AUTO_APPROVED' | 'TOOL_CALL_STATUS_WAITING_FOR_APPROVAL' | 'TOOL_CALL_STATUS_APPROVED' | 'TOOL_CALL_STATUS_DENIED';
 
-export type ObjectiveToolCallExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED';
+export type ObjectiveToolCallExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_INPUT' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_TASK';
 
 /**
  * ObjectiveToolCall is a record of a tool call made during an objective's execution.
@@ -3560,6 +3677,11 @@ export interface ObjectiveToolCallInfo {
   createdBy?: Profile;
   tool?: BareMetadata;
   toolSet?: BareMetadata;
+  /**
+   * The long-running task this tool call waits on. Set only when the tool's
+   *  server answered the call with a task.
+   */
+  task?: ObjectiveToolCallTask;
 }
 
 /**
@@ -3634,12 +3756,43 @@ export interface ObjectiveToolCallResult_TextBlock {
   sizeBytes?: string;
 }
 
+export type ObjectiveToolCallTaskState = 'OBJECTIVE_TOOL_CALL_TASK_STATE_UNSPECIFIED' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_WORKING' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_INPUT_REQUIRED' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_COMPLETED' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_FAILED' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_CANCELLED' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_LOST' | 'OBJECTIVE_TOOL_CALL_TASK_STATE_TIMED_OUT';
+
+/**
+ * ObjectiveToolCallTask describes the long-running task a tool's server
+ *  started in place of an immediate result. The tool call waits for the task
+ *  and takes the task's result as its own.
+ */
+export interface ObjectiveToolCallTask {
+  state: ObjectiveToolCallTaskState;
+  /**
+   * The server's latest description of the task's progress.
+   */
+  statusMessage?: string;
+  /**
+   * When the server started the task.
+   */
+  startedAt: string;
+  /**
+   * When the task's state was last read from the server.
+   */
+  lastPolledAt?: string;
+  /**
+   * When the task reached a final state.
+   */
+  finishedAt?: string;
+  /**
+   * When the tool call stops waiting if the task has not finished.
+   */
+  expiresAt: string;
+}
+
 /**
  * Current status of the tool call
  */
 export type ObjectiveToolCallWithResultStatus = 'TOOL_CALL_STATUS_UNSPECIFIED' | 'TOOL_CALL_STATUS_AUTO_APPROVED' | 'TOOL_CALL_STATUS_WAITING_FOR_APPROVAL' | 'TOOL_CALL_STATUS_APPROVED' | 'TOOL_CALL_STATUS_DENIED';
 
-export type ObjectiveToolCallWithResultExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED';
+export type ObjectiveToolCallWithResultExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_INPUT' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_TASK';
 
 /**
  * ObjectiveToolCallWithResult is an ObjectiveToolCall plus the content the
@@ -4019,6 +4172,33 @@ export interface ResourceMetadata {
    * Timestamp when this resource was last updated
    */
   updatedAt?: string;
+}
+
+/**
+ * The responder's choice.
+ */
+export type RespondToObjectiveElicitationRequestAction = 'ELICITATION_ACTION_UNSPECIFIED' | 'ELICITATION_ACTION_ACCEPT' | 'ELICITATION_ACTION_DECLINE' | 'ELICITATION_ACTION_CANCEL';
+
+export interface RespondToObjectiveElicitationRequest {
+  workspaceId?: string;
+  /**
+   * The ID of the objective. Supports "external_id:" prefix for external IDs.
+   */
+  objectiveId?: string;
+  /**
+   * The ID of the elicitation to respond to
+   */
+  elicitationId?: string;
+  /**
+   * The responder's choice.
+   */
+  action: RespondToObjectiveElicitationRequestAction;
+  /**
+   * The input to submit. Required when action is ELICITATION_ACTION_ACCEPT
+   *  and must match the elicitation's requested schema. Must be unset for any
+   *  other action.
+   */
+  content?: Record<string, unknown>;
 }
 
 /**
@@ -4822,6 +5002,72 @@ export interface ToolEffective_WidgetArgumentExposure {
   source: ToolEffective_Source;
 }
 
+/**
+ * ToolElicitationRequested reports that a tool's server asked for input and
+ *  the request is open for a response. Respond with the
+ *  RespondToObjectiveElicitation RPC. The tool call waits until every
+ *  elicitation of its current turn has a response.
+ */
+export interface ToolElicitationRequested {
+  /**
+   * The ID of the objective tool call record that is waiting for input.
+   */
+  toolCallId: string;
+  /**
+   * The elicitation, including its message and requested schema.
+   */
+  elicitation: ObjectiveElicitation;
+  /**
+   * The tool whose server is asking for input.
+   */
+  tool?: CallableTool;
+  /**
+   * The name the model called the tool by, as it appears in the assistant
+   *  message's toolCalls[].functionName.
+   */
+  llmToolName: string;
+}
+
+/**
+ * The responder's choice.
+ */
+export type ToolElicitationRespondedAction = 'ELICITATION_ACTION_UNSPECIFIED' | 'ELICITATION_ACTION_ACCEPT' | 'ELICITATION_ACTION_DECLINE' | 'ELICITATION_ACTION_CANCEL';
+
+/**
+ * ToolElicitationResponded reports that an elicitation received a response.
+ */
+export interface ToolElicitationResponded {
+  /**
+   * The ID of the objective tool call record that was waiting for input.
+   */
+  toolCallId: string;
+  /**
+   * The ID of the elicitation that was responded to.
+   */
+  elicitationId: string;
+  /**
+   * The responder's choice.
+   */
+  action: ToolElicitationRespondedAction;
+  /**
+   * The profile that responded.
+   */
+  respondedBy?: Profile;
+  /**
+   * The submitted input. Set only when action is ELICITATION_ACTION_ACCEPT.
+   */
+  content?: Record<string, unknown>;
+  /**
+   * The tool whose server asked for input.
+   */
+  tool?: CallableTool;
+  /**
+   * The name the model called the tool by, as it appears in the assistant
+   *  message's toolCalls[].functionName.
+   */
+  llmToolName: string;
+}
+
 export interface ToolError {
   /**
    * The ID of the objective tool call record that encountered an error during execution.
@@ -5238,6 +5484,19 @@ export interface ToolSetAdapter_MCP {
    *  the background sync system.
    */
   justInTime?: ToolSetAdapter_JustInTime;
+  /**
+   * How long a tool call waits for a response when the server asks for
+   *  input (an elicitation). When the time passes with no response, the
+   *  tool call fails. Defaults to 24 hours.
+   */
+  elicitationTimeout?: string;
+  /**
+   * How long a tool call waits when the server answers it with a
+   *  long-running task. The time keeps running while the task waits for
+   *  input. When it passes, the task is cancelled and the tool call fails.
+   *  Defaults to 24 hours.
+   */
+  taskTimeout?: string;
 }
 
 export type ToolSetAdapter_OpenAPI =
@@ -5443,6 +5702,54 @@ export type ToolSpec_Config =
   | ToolSpec_Config_Mcp
   | ToolSpec_Config_Openapi
   | ToolSpec_Config_Bare;
+
+/**
+ * ToolTaskFinished reports that a tool call stopped waiting for its task.
+ *  A completed task is followed by the tool result event.
+ */
+export interface ToolTaskFinished {
+  /**
+   * The ID of the objective tool call record that waited for the task.
+   */
+  toolCallId: string;
+  /**
+   * The task in its final state.
+   */
+  task: ObjectiveToolCallTask;
+  /**
+   * The tool whose server ran the task.
+   */
+  tool?: CallableTool;
+  /**
+   * The name the model called the tool by, as it appears in the assistant
+   *  message's toolCalls[].functionName.
+   */
+  llmToolName: string;
+}
+
+/**
+ * ToolTaskStarted reports that a tool's server answered a call with a
+ *  long-running task. The tool call waits for the task; no action is needed.
+ */
+export interface ToolTaskStarted {
+  /**
+   * The ID of the objective tool call record that waits for the task.
+   */
+  toolCallId: string;
+  /**
+   * The task as the server first reported it.
+   */
+  task: ObjectiveToolCallTask;
+  /**
+   * The tool whose server started the task.
+   */
+  tool?: CallableTool;
+  /**
+   * The name the model called the tool by, as it appears in the assistant
+   *  message's toolCalls[].functionName.
+   */
+  llmToolName: string;
+}
 
 /**
  * Controls whether matching tool calls may expose their final arguments to
@@ -6116,7 +6423,7 @@ export type WebhookDeliveryDataStatus = 'WEBHOOK_DELIVERY_STATUS_UNSPECIFIED' | 
 /**
  * The type of objective event that triggered this webhook delivery
  */
-export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA';
+export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED';
 
 export interface WebhookDeliveryData {
   /**
@@ -6899,6 +7206,26 @@ export interface ObjectiveEventData_ReasoningDelta {
   reasoningDelta: ReasoningDelta;
 }
 
+export interface ObjectiveEventData_ToolElicitationRequested {
+  type: 'toolElicitationRequested';
+  toolElicitationRequested: ToolElicitationRequested;
+}
+
+export interface ObjectiveEventData_ToolElicitationResponded {
+  type: 'toolElicitationResponded';
+  toolElicitationResponded: ToolElicitationResponded;
+}
+
+export interface ObjectiveEventData_ToolTaskStarted {
+  type: 'toolTaskStarted';
+  toolTaskStarted: ToolTaskStarted;
+}
+
+export interface ObjectiveEventData_ToolTaskFinished {
+  type: 'toolTaskFinished';
+  toolTaskFinished: ToolTaskFinished;
+}
+
 export interface CallableTool_Tool {
   type: 'tool';
   tool: ResourceMetadata;
@@ -7320,7 +7647,7 @@ export type AgentServiceListAgentsVariationSelectionMode = 'VARIATION_SELECTION_
 
 export type AgentServiceListAgentFeedbackSentiment = 'FEEDBACK_SENTIMENT_UNSPECIFIED' | 'FEEDBACK_SENTIMENT_POSITIVE' | 'FEEDBACK_SENTIMENT_NEGATIVE';
 
-export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA';
+export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED';
 
 export type MemoryServiceListMemoryLayersType = 'MEMORY_LAYER_TYPE_UNSPECIFIED' | 'MEMORY_LAYER_TYPE_EPISODIC' | 'MEMORY_LAYER_TYPE_SKILLS';
 
@@ -7328,11 +7655,18 @@ export type ModelServiceListModelsState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' 
 
 export type ObjectiveServiceListObjectivesState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
 
+export type ObjectiveServiceListObjectiveElicitationsState = 'OBJECTIVE_ELICITATION_STATE_UNSPECIFIED' | 'OBJECTIVE_ELICITATION_STATE_CREATED' | 'OBJECTIVE_ELICITATION_STATE_PENDING' | 'OBJECTIVE_ELICITATION_STATE_RESPONDED' | 'OBJECTIVE_ELICITATION_STATE_EXPIRED' | 'OBJECTIVE_ELICITATION_STATE_CANCELLED';
+
+/**
+ * The responder's choice.
+ */
+export type RespondToObjectiveElicitationRequestAction2 = 'ELICITATION_ACTION_UNSPECIFIED' | 'ELICITATION_ACTION_ACCEPT' | 'ELICITATION_ACTION_DECLINE' | 'ELICITATION_ACTION_CANCEL';
+
 export type ObjectiveServiceListObjectiveQueuedActionsState = 'STATE_UNSPECIFIED' | 'STATE_QUEUED' | 'STATE_SENT' | 'STATE_REMOVED' | 'STATE_DISCARDED';
 
 export type ObjectiveServiceListObjectiveToolCallsStatus = 'TOOL_CALL_STATUS_UNSPECIFIED' | 'TOOL_CALL_STATUS_AUTO_APPROVED' | 'TOOL_CALL_STATUS_WAITING_FOR_APPROVAL' | 'TOOL_CALL_STATUS_APPROVED' | 'TOOL_CALL_STATUS_DENIED';
 
-export type ObjectiveServiceListObjectiveToolCallsExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED';
+export type ObjectiveServiceListObjectiveToolCallsExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_INPUT' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_TASK';
 
 export type ToolServiceListToolSetsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED';
 

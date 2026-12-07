@@ -95,6 +95,57 @@ export class Objectives {
         }, options);
     }
     /**
+     * List objective elicitations
+     *
+     * @example
+     * ```ts
+     * const page = await client.objectives.listElicitations('objective_123');
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    async listElicitations(objectiveId, params, options) {
+        const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+        if (workspaceId === undefined)
+            throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+        const _base = snapshotParams(params);
+        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/elicitations`, query: { limit: params?.limit, cursor: params?.cursor, toolCallId: params?.toolCallId, state: params?.state } }, options);
+        return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listElicitations(objectiveId, { ..._base, cursor: cursor }, options));
+    }
+    /**
+     * Get an objective elicitation by ID
+     *
+     * @example
+     * ```ts
+     * const objectiveElicitation = await client.objectives.retrieveElicitation('objective_123', { elicitationId: 'elicitation_123' });
+     * ```
+     */
+    retrieveElicitation(objectiveId, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/elicitations/${pathSegment('elicitationId', params.elicitationId)}` };
+        }, options);
+    }
+    /**
+     * Respond to an elicitation
+     *
+     * @example
+     * ```ts
+     * const objectiveElicitation = await client.objectives.respondToElicitation('objective_123', { elicitationId: 'elicitation_123', action: 'ELICITATION_ACTION_ACCEPT' });
+     * ```
+     */
+    respondToElicitation(objectiveId, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/elicitations/${pathSegment('elicitationId', params.elicitationId)}:respond`, body: { action: params.action, content: params.content } };
+        }, options);
+    }
+    /**
      * List objective events
      *
      * @example

@@ -73,6 +73,26 @@ export type ObjectiveEventReasoningWebhookEvent = ObjectiveEventWebhookData & { 
  */
 export type ObjectiveEventStateChangedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.state_changed' };
 
+/**
+ * Tool elicitation requested event
+ */
+export type ObjectiveEventToolElicitationRequestedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_elicitation_requested' };
+
+/**
+ * Tool elicitation responded event
+ */
+export type ObjectiveEventToolElicitationRespondedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_elicitation_responded' };
+
+/**
+ * Tool task started event
+ */
+export type ObjectiveEventToolTaskStartedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_task_started' };
+
+/**
+ * Tool task finished event
+ */
+export type ObjectiveEventToolTaskFinishedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_task_finished' };
+
 export type UnwrapWebhookEvent =
   | ObjectiveEventUserMessageWebhookEvent
   | ObjectiveEventAssistantMessageWebhookEvent
@@ -87,7 +107,11 @@ export type UnwrapWebhookEvent =
   | ObjectiveEventErrorWebhookEvent
   | ObjectiveEventMemoryReadWebhookEvent
   | ObjectiveEventReasoningWebhookEvent
-  | ObjectiveEventStateChangedWebhookEvent;
+  | ObjectiveEventStateChangedWebhookEvent
+  | ObjectiveEventToolElicitationRequestedWebhookEvent
+  | ObjectiveEventToolElicitationRespondedWebhookEvent
+  | ObjectiveEventToolTaskStartedWebhookEvent
+  | ObjectiveEventToolTaskFinishedWebhookEvent;
 
 export class Webhooks {
   constructor(private readonly secret: string | undefined) {}
