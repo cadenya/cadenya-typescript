@@ -21,6 +21,7 @@ export * from './resources/workspaces.js';
 export * from './resources/agent-pools.js';
 export * from './resources/agents.js';
 export * from './resources/agent-schedules.js';
+export * from './resources/agent-skills.js';
 export * from './resources/agent-variations.js';
 export * from './resources/ai-provider-keys.js';
 export * from './resources/models.js';

@@ -8,6 +8,73 @@ export class Tools {
         this._client = _client;
     }
     /**
+     * List a tool set's skills
+     *
+     * @example
+     * ```ts
+     * const page = await client.toolSets.tools.listSetSkills({ toolSetId: 'tool_set_123' });
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    async listSetSkills(params, options) {
+        const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+        if (workspaceId === undefined)
+            throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+        const _base = snapshotParams(params);
+        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills`, query: { limit: params.limit, cursor: params.cursor, query: params.query, states: params.states, sortOrder: params.sortOrder } }, options);
+        return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listSetSkills({ ..._base, cursor: cursor }, options));
+    }
+    /**
+     * Get a tool set's skill
+     *
+     * @example
+     * ```ts
+     * const toolSetSkill = await client.toolSets.tools.retrieveSetSkill('_123', { toolSetId: 'tool_set_123' });
+     * ```
+     */
+    retrieveSetSkill(id, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}` };
+        }, options);
+    }
+    /**
+     * Omit a tool set's skill
+     *
+     * @example
+     * ```ts
+     * const toolSetSkill = await client.toolSets.tools.omitSetSkill('_123', { toolSetId: 'tool_set_123' });
+     * ```
+     */
+    omitSetSkill(id, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}:omit` };
+        }, options);
+    }
+    /**
+     * Restore a tool set's skill
+     *
+     * @example
+     * ```ts
+     * const toolSetSkill = await client.toolSets.tools.restoreSetSkill('_123', { toolSetId: 'tool_set_123' });
+     * ```
+     */
+    restoreSetSkill(id, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}:restore` };
+        }, options);
+    }
+    /**
      * List tools
      *
      * @example

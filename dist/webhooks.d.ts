@@ -103,12 +103,18 @@ export type ObjectiveEventToolTaskStartedWebhookEvent = ObjectiveEventWebhookDat
     type: 'objective_event.tool_task_started';
 };
 /**
+ * Skill invoked event
+ */
+export type ObjectiveEventSkillInvokedWebhookEvent = ObjectiveEventWebhookData & {
+    type: 'objective_event.skill_invoked';
+};
+/**
  * Tool task finished event
  */
 export type ObjectiveEventToolTaskFinishedWebhookEvent = ObjectiveEventWebhookData & {
     type: 'objective_event.tool_task_finished';
 };
-export type UnwrapWebhookEvent = ObjectiveEventUserMessageWebhookEvent | ObjectiveEventAssistantMessageWebhookEvent | ObjectiveEventToolResultWebhookEvent | ObjectiveEventToolApprovalRequestedWebhookEvent | ObjectiveEventToolCalledWebhookEvent | ObjectiveEventToolApprovedWebhookEvent | ObjectiveEventToolDeniedWebhookEvent | ObjectiveEventToolErrorWebhookEvent | ObjectiveEventSubAgentSpawnedWebhookEvent | ObjectiveEventSubAgentUpdatedWebhookEvent | ObjectiveEventErrorWebhookEvent | ObjectiveEventMemoryReadWebhookEvent | ObjectiveEventReasoningWebhookEvent | ObjectiveEventStateChangedWebhookEvent | ObjectiveEventToolElicitationRequestedWebhookEvent | ObjectiveEventToolElicitationRespondedWebhookEvent | ObjectiveEventToolTaskStartedWebhookEvent | ObjectiveEventToolTaskFinishedWebhookEvent;
+export type UnwrapWebhookEvent = ObjectiveEventUserMessageWebhookEvent | ObjectiveEventAssistantMessageWebhookEvent | ObjectiveEventToolResultWebhookEvent | ObjectiveEventToolApprovalRequestedWebhookEvent | ObjectiveEventToolCalledWebhookEvent | ObjectiveEventToolApprovedWebhookEvent | ObjectiveEventToolDeniedWebhookEvent | ObjectiveEventToolErrorWebhookEvent | ObjectiveEventSubAgentSpawnedWebhookEvent | ObjectiveEventSubAgentUpdatedWebhookEvent | ObjectiveEventErrorWebhookEvent | ObjectiveEventMemoryReadWebhookEvent | ObjectiveEventReasoningWebhookEvent | ObjectiveEventStateChangedWebhookEvent | ObjectiveEventToolElicitationRequestedWebhookEvent | ObjectiveEventToolElicitationRespondedWebhookEvent | ObjectiveEventToolTaskStartedWebhookEvent | ObjectiveEventSkillInvokedWebhookEvent | ObjectiveEventToolTaskFinishedWebhookEvent;
 export declare class Webhooks {
     private readonly secret;
     constructor(secret: string | undefined);

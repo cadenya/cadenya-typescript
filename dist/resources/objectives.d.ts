@@ -1,7 +1,7 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { Stream } from '../core/sse.js';
-import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
+import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
 export interface ObjectiveListParams {
     /**
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
@@ -105,13 +105,8 @@ export interface ObjectiveCreateParams {
      *  and are consulted first. Entries pinned via memory_entry_id behave
      *  as single-entry layers at their position.
      *
-     *  System-managed layers (e.g., episodic) cannot be referenced here;
-     *  they attach themselves automatically based on the episodic key.
-     *
-     *  Size cap: the TOTAL effective cascade (this field + the variation's
-     *  memory layer assignments) must not exceed 10 entries. A request
-     *  that would produce a larger cascade is rejected with
-     *  InvalidArgument.
+     *  Layers whose scope matches the objective attach themselves and need
+     *  no reference here.
      */
     memoryCascade?: Array<MemoryReference>;
     /**
@@ -163,6 +158,17 @@ export interface ObjectiveCreateParams {
      *  still applies. Requires the same scope as creating objectives.
      */
     systemPrompt?: string;
+    /**
+     * Whether the sub-agents this objective starts receive its
+     *  pinned_parameters and system_prompt_data. Unset means none do.
+     *
+     *  A sub-agent that receives them gets a copy of pinned_parameters, and
+     *  system_prompt_data merged over the data the model chose for it: where
+     *  both set the same top-level key, this objective's value is used. The
+     *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+     *  first_user_message_data is never passed on.
+     */
+    subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance2;
 }
 export interface ObjectiveRetrieveParams {
     /**
@@ -353,6 +359,26 @@ export interface ObjectiveRemoveQueuedActionParams {
      * The ID of the queued action to remove.
      */
     queuedActionId: string;
+    /**
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+}
+export interface ObjectiveListSkillsParams {
+    /**
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+    /**
+     * Maximum number of results to return
+     */
+    limit?: number;
+    /**
+     * Pagination cursor from previous response
+     */
+    cursor?: string;
+}
+export interface ObjectiveRetrieveSkillParams {
     /**
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
      */
@@ -585,6 +611,17 @@ export interface ObjectiveCreateAndStreamParams {
      */
     systemPrompt?: string;
     /**
+     * Whether the sub-agents this objective starts receive its
+     *  pinned_parameters and system_prompt_data. Unset means none do.
+     *
+     *  A sub-agent that receives them gets a copy of pinned_parameters, and
+     *  system_prompt_data merged over the data the model chose for it: where
+     *  both set the same top-level key, this objective's value is used. The
+     *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+     *  first_user_message_data is never passed on.
+     */
+    subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance2;
+    /**
      * Also stream transient assistantMessageDelta and reasoningDelta events:
      *  text fragments as the model generates them, ahead of the durable
      *  assistantMessage and reasoning events. Off by default. Applies only to
@@ -742,6 +779,27 @@ export declare class Objectives {
      * ```
      */
     removeQueuedAction(objectiveId: string, params: ObjectiveRemoveQueuedActionParams, options?: RequestOptions): APIPromise<ObjectiveQueuedAction>;
+    /**
+     * List objective skills
+     *
+     * @example
+     * ```ts
+     * const page = await client.objectives.listSkills('objective_123');
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    listSkills(objectiveId: string, params?: ObjectiveListSkillsParams, options?: RequestOptions): Promise<Page<ObjectiveSkill>>;
+    /**
+     * Get an objective skill
+     *
+     * @example
+     * ```ts
+     * const objectiveSkillDetail = await client.objectives.retrieveSkill('objective_123', 'skill_123');
+     * ```
+     */
+    retrieveSkill(objectiveId: string, skillId: string, params?: ObjectiveRetrieveSkillParams, options?: RequestOptions): APIPromise<ObjectiveSkillDetail>;
     /**
      * List objective tool calls
      *

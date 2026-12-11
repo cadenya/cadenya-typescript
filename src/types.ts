@@ -353,14 +353,20 @@ export type AddAgentVariationAssignmentRequest =
   | AddAgentVariationAssignmentRequest_AgentPoolId;
 
 /**
- * Attach a memory layer to a variation. Use UpdateAgentVariationMemoryLayer or
- *  replace the spec list to reposition an existing layer. Rejected when:
- *    - the layer is already assigned, regardless of position (AlreadyExists)
- *    - the layer is system-managed (FailedPrecondition)
- *    - the variation is already at the 10-assignment cap (FailedPrecondition)
- *    - the position is already in use on this variation (InvalidArgument)
+ * How the skill runs on this variation. Unset means inline.
  */
-export interface AddAgentVariationMemoryLayerRequest {
+export type AddAgentVariationSkillRequestExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+/**
+ * Assign a skill of the variation's agent to the variation. Use
+ *  UpdateAgentVariationSkill to change how an assigned skill runs. Rejected
+ *  when:
+ *    - the skill belongs to another agent (InvalidArgument)
+ *    - the skill is already assigned, or the variation already assigns a skill
+ *      with the same key (AlreadyExists)
+ *    - the variation is already at the 32-skill cap (FailedPrecondition)
+ */
+export interface AddAgentVariationSkillRequest {
   /**
    * Workspace ID.
    */
@@ -374,15 +380,13 @@ export interface AddAgentVariationMemoryLayerRequest {
    */
   variationId?: string;
   /**
-   * Layer to attach. Accepts the canonical `memlyr_…` form or the `external_id:<value>` form.
+   * Skill to assign. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
    */
-  memoryLayerId: string;
+  skillId: string;
   /**
-   * Position in the baseline cascade (lower = more specific). If
-   *  omitted, the server appends at the most general end (max existing
-   *  position + 1).
+   * How the skill runs on this variation. Unset means inline.
    */
-  position?: number;
+  execution?: AddAgentVariationSkillRequestExecution;
 }
 
 /**
@@ -661,6 +665,93 @@ export interface AgentScheduleSpec_Schedule {
 }
 
 /**
+ * AgentSkill is a block of Markdown instructions owned by an agent. The model
+ *  sees a skill's key and description, and loads the body when it uses the
+ *  skill. This is the summary view: it carries no body. Create, Get and Update
+ *  return AgentSkillDetail, which does.
+ */
+export interface AgentSkill {
+  /**
+   * metadata.name is the skill's display name, for example
+   *  "Refunds (canary)". It is never shown to the model.
+   */
+  metadata: ResourceMetadata;
+  spec: AgentSkillSpec;
+  info: AgentSkillInfo;
+}
+
+/**
+ * AgentSkillDetail is an AgentSkill with its body.
+ */
+export interface AgentSkillDetail {
+  metadata: ResourceMetadata;
+  spec: AgentSkillSpec;
+  info: AgentSkillInfo;
+  /**
+   * The skill's body, as Markdown.
+   */
+  content: string;
+}
+
+/**
+ * AgentSkillInfo is read-only data about a skill.
+ */
+export interface AgentSkillInfo {
+  /**
+   * Size of the body in bytes.
+   */
+  sizeBytes: string;
+  /**
+   * Digest of the body, as "sha256:" followed by 64 hexadecimal characters.
+   *  It changes whenever the body changes.
+   */
+  contentDigest: string;
+  /**
+   * The agent that owns the skill.
+   */
+  agent?: BareMetadata;
+  createdBy?: Profile;
+  /**
+   * Number of the agent's variations that assign this skill. A skill cannot
+   *  be deleted while this is above zero.
+   */
+  variationCount: number;
+}
+
+/**
+ * AgentSkillSource names the agent skill an objective skill was copied from.
+ */
+export interface AgentSkillSource {
+  /**
+   * The agent skill. It may have been changed or deleted since.
+   */
+  agentSkill: BareMetadata;
+}
+
+/**
+ * AgentSkillSpec is the part of a skill the model is shown before it loads
+ *  the body.
+ */
+export interface AgentSkillSpec {
+  /**
+   * What the model sees and passes to use the skill. 1 to 64 characters of
+   *  lowercase letters, digits and single hyphens, with no hyphen at either
+   *  end. Two skills of one agent may share a key, so that a variation can try
+   *  a replacement for a skill under the same key.
+   */
+  key: string;
+  /**
+   * When to use the skill. Shown to the model next to the key.
+   */
+  description: string;
+  /**
+   * Optional fields of the Agent Skills format. They are stored and returned
+   *  unchanged and do not affect how the skill runs.
+   */
+  frontmatter?: SkillFrontmatter;
+}
+
+/**
  * Controls how variations are automatically selected when creating objectives
  *  Defaults to WEIGHTED when unspecified
  */
@@ -716,12 +807,13 @@ export interface AgentSpec {
    * Always load the asserted subject's memories. Requires
    *  enable_episodic_memory. When an objective asserts a subject:
    * 
-   *  * Every memory layer scoped to that subject loads into the cascade,
-   *    followed by the tenant's layers that have no subject (tenant-wide
-   *    defaults). They rank below the objective's own memory_cascade
-   *    references and above the variation's layers.
+   *  * Every memory layer this agent has for that subject loads into the
+   *    cascade whatever its episodic key, followed by the agent's layers for
+   *    the tenant that have no subject. Without this setting an objective
+   *    reads only the layers with its own key or with no key. They rank below
+   *    the objective's own memory_cascade references.
    *  * The episodic_memory key becomes optional. Without one, the agent stores
-   *    memories in a system-managed episodic layer for (agent, tenant, subject),
+   *    memories in its layer for (agent, tenant, subject),
    *    so it remembers the person across objectives with no key from the
    *    caller. With one, the keyed layer receives writes and the subject's
    *    other layers, including that keyless one, still load beneath it.
@@ -778,10 +870,6 @@ export interface AgentVariationInfo {
    */
   feedbackCount: number;
   /**
-   * Count of memory layer assignments.
-   */
-  memoryLayerCount: number;
-  /**
    * Number of distinct callable tools available through this variation's
    *  assignments after normalization. Expands tool sets and deduplicates tools
    *  also assigned directly. Each sub-agent or pool contributes one callable
@@ -791,9 +879,9 @@ export interface AgentVariationInfo {
   effectiveToolCount: number;
   /**
    * Current display metadata for targets explicitly referenced by
-   *  spec.assignments and spec.memory_layer_assignments, keyed by canonical
-   *  resource ID. Includes tools, tool sets, sub-agents, agent pools,
-   *  and memory layers in one map; each value's id equals its key. Does not expand
+   *  spec.assignments and spec.skill_assignments, keyed by canonical resource
+   *  ID. Includes tools, tool sets, sub-agents, agent pools and skills in one
+   *  map; each value's id equals its key. Does not expand
    *  tools within assigned tool sets, assignments within sub-agents, or pool members.
    *  Populated whenever info is returned; empty when there are no assignments.
    *  Missing or inaccessible targets are omitted, and names may be absent.
@@ -805,6 +893,10 @@ export interface AgentVariationInfo {
    * Number of agent pools assigned to this variation.
    */
   agentPoolCount: number;
+  /**
+   * Number of skills assigned to this variation.
+   */
+  skillCount: number;
 }
 
 /**
@@ -875,15 +967,6 @@ export interface AgentVariationSpec {
    */
   assignments?: Array<VariationAssignment>;
   /**
-   * Complete baseline memory cascade, returned in ascending position. At most
-   *  10 whole layers; system-managed layers cannot be assigned. Duplicate layer
-   *  IDs (after alias resolution) or positions are InvalidArgument. Validate the
-   *  final cascade, so swapping two positions in one update is supported.
-   *  On create, omitted or empty means no layers. On update, selecting
-   *  spec.memory_layer_assignments replaces the entire list; empty clears it.
-   */
-  memoryLayerAssignments?: Array<VariationMemoryLayerAssignment>;
-  /**
    * Which events of this agent's sub-agents appear on the event stream and
    *  history of its own widget conversations. Unset means none.
    * 
@@ -895,6 +978,16 @@ export interface AgentVariationSpec {
    *  (approve or deny the tool call, answer the request for input).
    */
   subAgentEvents?: AgentVariationSpecSubAgentEvents;
+  /**
+   * Skills of the agent that this variation activates. Order has no meaning.
+   *  At most 32, each skill once, and no two with the same key: the key is
+   *  what the model uses to pick a skill. A skill of another agent is
+   *  InvalidArgument.
+   *  On create, omitted or empty means no skills. On update, selecting
+   *  spec.skill_assignments in update_mask replaces the entire list; empty
+   *  clears it.
+   */
+  skillAssignments?: Array<VariationSkillAssignment>;
 }
 
 /**
@@ -926,11 +1019,11 @@ export interface AgentVariationSpec_Constraints {
    */
   maxSubObjectives?: number;
   /**
-   * How long an objective may sit with no activity (no user messages, no
-   *  LLM calls) before it is finalized as timed out. Between 1 minute and
-   *  24 hours, expressed as a duration string in seconds (e.g. "7200s").
-   *  When not set, objectives are still swept at the system-wide 24 hour
-   *  maximum — every objective eventually reaches a terminal state.
+   * No longer enforced. Objectives are not timed out for inactivity: an
+   *  idle objective stays in its state until it is continued or cancelled.
+   *  The field is still accepted and stored so existing clients keep
+   *  working, but it has no effect. Between 1 minute and 24 hours when set,
+   *  expressed as a duration string in seconds (e.g. "7200s").
    * 
    *  SDKs represent this as a duration string, like AgentScheduleSpec.every,
    *  rather than an integer.
@@ -1496,11 +1589,9 @@ export interface ContextLengths {
    */
   systemPrompt: number;
   /**
-   * Character length of the skills memory appendix attached to the system prompt.
-   */
-  skillsMemory: number;
-  /**
    * Character length of the episodic memory appendix attached to the system prompt.
+   *  Field numbers here are stored with every iteration, so they keep their
+   *  values: 2 was the length of the memory skills listing and stays unused.
    */
   episodicMemory: number;
   /**
@@ -1525,6 +1616,12 @@ export interface ContextLengths {
    * Character length of the tool results present in the chat history.
    */
   toolResults: number;
+  /**
+   * Character length of the skill catalog attached to the system prompt: the
+   *  keys and descriptions of the objective's skills. Skill bodies the model
+   *  loaded count as tool results.
+   */
+  skillCatalog?: number;
 }
 
 export interface ContextWindowCompacted {
@@ -1636,7 +1733,7 @@ export interface CreateAgentRequest {
   spec: AgentSpec;
   /**
    * Optional default variation to add to the agent on create. Its spec accepts
-   *  assignments and memory_layer_assignments using the same atomic validation
+   *  assignments and skill_assignments using the same atomic validation
    *  as CreateAgentVariation. Failure rejects the entire agent creation.
    */
   defaultVariation?: CreateAgentVariationRequest;
@@ -1659,6 +1756,26 @@ export interface CreateAgentScheduleRequest {
 }
 
 /**
+ * Create agent skill request.
+ */
+export interface CreateAgentSkillRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * Agent ID. Accepts the canonical `agent_…` form or the `external_id:<value>` form.
+   */
+  agentId?: string;
+  metadata: CreateResourceMetadata;
+  spec: AgentSkillSpec;
+  /**
+   * The skill's body, as Markdown. 1 byte to 100 KiB.
+   */
+  content: string;
+}
+
+/**
  * Create agent variation request
  */
 export interface CreateAgentVariationRequest {
@@ -1673,6 +1790,18 @@ export interface CreateAgentVariationRequest {
   metadata: CreateResourceMetadata;
   spec: AgentVariationSpec;
 }
+
+/**
+ * Whether the sub-agents this objective starts receive its
+ *  pinned_parameters and system_prompt_data. Unset means none do.
+ * 
+ *  A sub-agent that receives them gets a copy of pinned_parameters, and
+ *  system_prompt_data merged over the data the model chose for it: where
+ *  both set the same top-level key, this objective's value is used. The
+ *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+ *  first_user_message_data is never passed on.
+ */
+export type CreateAndStreamObjectiveRequestSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
 /**
  * The request body for creating an objective and streaming its events.
@@ -1778,6 +1907,17 @@ export interface CreateAndStreamObjectiveRequest {
    */
   systemPrompt?: string;
   /**
+   * Whether the sub-agents this objective starts receive its
+   *  pinned_parameters and system_prompt_data. Unset means none do.
+   * 
+   *  A sub-agent that receives them gets a copy of pinned_parameters, and
+   *  system_prompt_data merged over the data the model chose for it: where
+   *  both set the same top-level key, this objective's value is used. The
+   *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+   *  first_user_message_data is never passed on.
+   */
+  subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance;
+  /**
    * Also stream transient assistantMessageDelta and reasoningDelta events:
    *  text fragments as the model generates them, ahead of the durable
    *  assistantMessage and reasoning events. Off by default. Applies only to
@@ -1836,10 +1976,10 @@ export interface CreateMemoryLayerRequest {
   metadata: CreateResourceMetadata;
   spec: MemoryLayerSpec;
   /**
-   * Optional tenant assertion: the customer's org or company identifier for
-   *  the end users this layer serves. Upserts the tenant record, the same way
-   *  as on CreateObjectiveRequest, so a layer can be prepared for a tenant
-   *  before any of its objectives exist.
+   * Optional tenant assertion: narrows the layer to the customer's org or
+   *  company. Upserts the tenant record, the same way as on
+   *  CreateObjectiveRequest, so a layer can be prepared for a tenant before any
+   *  of its objectives exist.
    */
   tenant?: TenantAssertion;
   /**
@@ -1882,6 +2022,18 @@ export interface CreateObjectiveFeedbackRequest {
   data: ObjectiveFeedbackData;
 }
 
+/**
+ * Whether the sub-agents this objective starts receive its
+ *  pinned_parameters and system_prompt_data. Unset means none do.
+ * 
+ *  A sub-agent that receives them gets a copy of pinned_parameters, and
+ *  system_prompt_data merged over the data the model chose for it: where
+ *  both set the same top-level key, this objective's value is used. The
+ *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+ *  first_user_message_data is never passed on.
+ */
+export type CreateObjectiveRequestSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
 export interface CreateObjectiveRequest {
   workspaceId: string;
   agentId: string;
@@ -1916,13 +2068,8 @@ export interface CreateObjectiveRequest {
    *  and are consulted first. Entries pinned via memory_entry_id behave
    *  as single-entry layers at their position.
    * 
-   *  System-managed layers (e.g., episodic) cannot be referenced here;
-   *  they attach themselves automatically based on the episodic key.
-   * 
-   *  Size cap: the TOTAL effective cascade (this field + the variation's
-   *  memory layer assignments) must not exceed 10 entries. A request
-   *  that would produce a larger cascade is rejected with
-   *  InvalidArgument.
+   *  Layers whose scope matches the objective attach themselves and need
+   *  no reference here.
    */
   memoryCascade?: Array<MemoryReference>;
   /**
@@ -1974,11 +2121,35 @@ export interface CreateObjectiveRequest {
    *  still applies. Requires the same scope as creating objectives.
    */
   systemPrompt?: string;
+  /**
+   * Whether the sub-agents this objective starts receive its
+   *  pinned_parameters and system_prompt_data. Unset means none do.
+   * 
+   *  A sub-agent that receives them gets a copy of pinned_parameters, and
+   *  system_prompt_data merged over the data the model chose for it: where
+   *  both set the same top-level key, this objective's value is used. The
+   *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+   *  first_user_message_data is never passed on.
+   */
+  subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance;
 }
+
+/**
+ * Whether the sub-agents this objective starts receive a copy of this
+ *  secret. Unset means none do. A sub-agent's copy resolves in its tool
+ *  calls the same way the secret does here.
+ */
+export type CreateObjectiveRequestSecretSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
 export interface CreateObjectiveRequest_Secret {
   name?: string;
   value?: string;
+  /**
+   * Whether the sub-agents this objective starts receive a copy of this
+   *  secret. Unset means none do. A sub-agent's copy resolves in its tool
+   *  calls the same way the secret does here.
+   */
+  subAgentInheritance?: CreateObjectiveRequestSecretSubAgentInheritance;
 }
 
 /**
@@ -2142,6 +2313,13 @@ export interface CreateWidgetSessionRequest {
 }
 
 /**
+ * Whether the sub-agents a conversation starts receive a copy of this
+ *  secret. Unset means none do. A value rotated by updating the session
+ *  reaches the copies on the conversation's next turn.
+ */
+export type CreateWidgetSessionRequestSecretSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
+/**
  * Secret is a named credential attached to the session — typically a token
  *  the customer's backend minted for the visitor, so the agent acts against
  *  their API as that subject. Values are captured at the boundary, encrypted
@@ -2152,6 +2330,12 @@ export interface CreateWidgetSessionRequest {
 export interface CreateWidgetSessionRequest_Secret {
   name?: string;
   value?: string;
+  /**
+   * Whether the sub-agents a conversation starts receive a copy of this
+   *  secret. Unset means none do. A value rotated by updating the session
+   *  reaches the copies on the conversation's next turn.
+   */
+  subAgentInheritance?: CreateWidgetSessionRequestSecretSubAgentInheritance;
 }
 
 export interface CreateWorkspaceRequest {
@@ -2362,6 +2546,17 @@ export interface ListAgentSchedulesResponse {
 }
 
 /**
+ * List agent skills response.
+ */
+export interface ListAgentSkillsResponse {
+  /**
+   * Skills without their bodies.
+   */
+  items: Array<AgentSkill>;
+  pagination?: Page;
+}
+
+/**
  * List agent variations response
  */
 export interface ListAgentVariationsResponse {
@@ -2434,6 +2629,11 @@ export interface ListObjectiveQueuedActionsResponse {
   pagination?: Page;
 }
 
+export interface ListObjectiveSkillsResponse {
+  items: Array<ObjectiveSkill>;
+  pagination?: Page;
+}
+
 export interface ListObjectiveToolCallsResponse {
   items: Array<ObjectiveToolCall>;
   pagination?: Page;
@@ -2486,6 +2686,14 @@ export interface ListToolSetRulesResponse {
 
 export interface ListToolSetSecretsResponse {
   items: Array<ToolSetSecret>;
+  pagination?: Page;
+}
+
+/**
+ * List tool set skills response.
+ */
+export interface ListToolSetSkillsResponse {
+  items: Array<ToolSetSkill>;
   pagination?: Page;
 }
 
@@ -2613,9 +2821,7 @@ export interface MemoryEntryDetail {
   /**
    * The resolved body of the entry. For entries created or updated via an
    *  upload_id, this is the ingested content, not the original upload handle.
-   *  May be empty; an entry with only a key and description is valid
-   *  (e.g., a stub skill being drafted, or an entry where the frontmatter
-   *  alone is the payload).
+   *  May be empty; an entry with only a key and description is valid.
    */
   content: string;
 }
@@ -2638,7 +2844,7 @@ export interface MemoryEntrySpec {
    * The lookup key for this entry within its layer. Must conform to the S3
    *  object key safe-characters spec: ASCII alphanumerics and the special
    *  characters !, -, _, ., *, ', (, ), and /. Forward slashes may be used to
-   *  suggest hierarchy (e.g., "skills/postmortem/write"), but lookups are flat
+   *  suggest hierarchy (e.g., "customers/acme/preferences"), but lookups are flat
    *  — the key is a single opaque string, not a path.
    * 
    *  Additional rules enforced by the service:
@@ -2648,15 +2854,14 @@ export interface MemoryEntrySpec {
    *    - Case-sensitive
    *    - Unique within the parent layer
    * 
-   *  For skills entries, this key is what the model passes to get_memory to
-   *  load the entry's content.
+   *  The key is what the model passes to get_memory to load the entry's
+   *  content.
    */
   key: string;
   /**
-   * One-line "when to use this" hint shown in the frontmatter manifest for
-   *  skills entries. The model uses this to decide whether to load the body,
-   *  so it should be written for the model as the audience. Ignored for layer
-   *  types that do not advertise frontmatter.
+   * One-line summary of the entry, listed next to its key in the memory the
+   *  model is shown. The model uses it to decide whether to load the body, so
+   *  it should be written for the model as the audience.
    */
   description: string;
 }
@@ -2676,9 +2881,8 @@ export interface MemoryEntryUpdateSpec {
 
 /**
  * MemoryLayer is a named container of memory entries that can be composed into
- *  an objective's memory cascade. Layers are workspace-scoped resources. The layer
- *  type controls how its entries participate in the agent loop — see
- *  MemoryLayerType for details.
+ *  an objective's memory cascade. A layer belongs to an agent and can be narrowed
+ *  to a tenant, a subject and an episodic key.
  * 
  *  See "Memory cascade composition" above for how layers compose at lookup time.
  */
@@ -2715,49 +2919,41 @@ export interface MemoryLayerInfo {
   subject?: SubjectReference;
 }
 
-export type MemoryLayerSpecType = 'MEMORY_LAYER_TYPE_UNSPECIFIED' | 'MEMORY_LAYER_TYPE_EPISODIC' | 'MEMORY_LAYER_TYPE_SKILLS';
-
 export interface MemoryLayerSpec {
-  type: MemoryLayerSpecType;
   /**
-   * Human-readable description of the layer's purpose. Encouraged for
-   *  user-created layers; system-managed layers may have a generated description.
+   * Human-readable description of the layer's purpose. Layers the runtime
+   *  creates have a generated description.
    */
   description?: string;
   /**
-   * Server-set. True for layers managed by the system (e.g., episodic layers
-   *  created automatically when an objective uses an episodic_key). System-managed
-   *  layers cannot be assigned to objective cascades via the API and cannot be
-   *  mutated by clients — their lifecycle is controlled entirely by the runtime.
-   */
-  systemManaged: boolean;
-  /**
-   * For layers with a finite lifetime (e.g., episodic), the time at which the
-   *  layer becomes eligible for cleanup. Set by the system; unset for
-   *  persistent layers.
+   * For layers with a finite lifetime, the time at which the layer becomes
+   *  eligible for cleanup. Set by the system from the agent's
+   *  episodic_memory_ttl; unset for persistent layers.
    */
   expiresAt?: string;
   /**
-   * Server-set on episodic layers: the agent this layer belongs to. Unset for
-   *  non-episodic layers.
+   * The agent this memory belongs to. Required on create, where it accepts
+   *  the canonical agent_… ID or external_id:<value>; reads return the
+   *  canonical ID. Cannot be changed. Empty only on layers created before
+   *  layers belonged to agents; no objective reads those by scope.
    */
   agentId: string;
   /**
-   * Server-set on episodic layers: the caller-supplied episodic key the layer
-   *  was created for. Unset for non-episodic layers.
+   * Separates several layers of the same agent, tenant and subject. An
+   *  objective created with this episodic_memory key reads and writes the
+   *  layer; a layer with no key is read by every objective in its scope.
+   *  Optional on create; cannot be changed.
    */
   episodicKey: string;
   /**
-   * The tenant this layer belongs to: asserted on the objectives that use an
-   *  episodic layer, or on CreateMemoryLayerRequest for a layer created ahead of
-   *  time. Unset when none was asserted. Episodic layers are scoped by agent,
-   *  tenant, subject and episodic key, so the same key under different tenants
-   *  never shares memory.
+   * The tenant this layer is narrowed to: asserted on CreateMemoryLayerRequest,
+   *  or on the objective the runtime created the layer for. Unset when none was
+   *  asserted. The same key under different tenants never shares memory.
    */
   tenantId?: string;
   /**
-   * The subject (person within the tenant) this layer belongs to, asserted the
-   *  same way as tenant_id. Unset when none was asserted.
+   * The subject (person within the tenant) this layer is narrowed to, asserted
+   *  the same way as tenant_id. Unset when none was asserted.
    */
   subjectId?: string;
 }
@@ -3020,6 +3216,12 @@ export interface Notice {
 export type ObjectiveState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
 
 /**
+ * How far this objective's pinned parameters and system prompt data travel
+ *  down its sub-agent tree. See CreateObjectiveRequest.sub_agent_inheritance.
+ */
+export type ObjectiveSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
+/**
  * Objective is the data for an objective. It contains the snapshotted fields for the selected agent and variation. Secrets are returned
  *  only with their names, and the output definition is copied from the agent's configuration.
  */
@@ -3074,13 +3276,8 @@ export interface Objective {
    *  and are consulted first. Entries pinned via memory_entry_id behave
    *  as single-entry layers at their position.
    * 
-   *  System-managed layers (e.g., episodic) cannot be referenced here;
-   *  they attach themselves automatically based on the episodic key.
-   * 
-   *  Size cap: the TOTAL effective cascade (this field + the variation's
-   *  memory layer assignments) must not exceed 10 entries. A request
-   *  that would produce a larger cascade is rejected with
-   *  InvalidArgument.
+   *  Layers whose scope matches the objective attach themselves and need
+   *  no reference here.
    */
   memoryCascade: Array<MemoryReference>;
   /**
@@ -3106,6 +3303,16 @@ export interface Objective {
    * Whether the caller replaced the selected variation's system prompt template.
    */
   systemPromptOverridden: boolean;
+  /**
+   * How far this objective's pinned parameters and system prompt data travel
+   *  down its sub-agent tree. See CreateObjectiveRequest.sub_agent_inheritance.
+   */
+  subAgentInheritance?: ObjectiveSubAgentInheritance;
+  /**
+   * Set on a sub-agent that a skill started: the parent objective's skill
+   *  whose body is this objective's system prompt.
+   */
+  spawningSkillId?: string;
 }
 
 /**
@@ -3377,7 +3584,8 @@ export type ObjectiveEventData =
   | ObjectiveEventData_ToolElicitationRequested
   | ObjectiveEventData_ToolElicitationResponded
   | ObjectiveEventData_ToolTaskStarted
-  | ObjectiveEventData_ToolTaskFinished;
+  | ObjectiveEventData_ToolTaskFinished
+  | ObjectiveEventData_SkillInvoked;
 
 export interface ObjectiveEventInfo {
   objective?: OperationMetadata;
@@ -3559,6 +3767,61 @@ export type ObjectiveQueuedActionData =
   | ObjectiveQueuedActionData_UserMessage
   | ObjectiveQueuedActionData_Compaction
   | ObjectiveQueuedActionData_SubAgentUpdated;
+
+/**
+ * ObjectiveSkill is a skill an objective can use. An objective's skills are
+ *  fixed when it is created: later edits to a skill, or to which skills its
+ *  variation assigns, do not change them.
+ */
+export interface ObjectiveSkill {
+  /**
+   * The objective skill's ID. The name is the skill's key.
+   */
+  metadata: BareMetadata;
+  /**
+   * The skill as it was when the objective was created.
+   */
+  snapshot: ObjectiveSkillSnapshot;
+  info: ObjectiveSkillInfo;
+}
+
+/**
+ * ObjectiveSkillDetail is an ObjectiveSkill with the body the objective uses.
+ */
+export interface ObjectiveSkillDetail {
+  metadata: BareMetadata;
+  snapshot: ObjectiveSkillSnapshot;
+  info: ObjectiveSkillInfo;
+  /**
+   * The skill's body as the objective uses it, which may differ from the
+   *  skill's body today.
+   */
+  content: string;
+}
+
+/**
+ * ObjectiveSkillInfo is the state of a skill in a running objective.
+ */
+export interface ObjectiveSkillInfo {
+  /**
+   * When the model loaded the skill's body into the objective's current
+   *  context window. Unset when it has not.
+   */
+  loadedAt?: string;
+  /**
+   * The sub-agent objectives this skill started, oldest first. Empty for a
+   *  skill that runs inline.
+   */
+  subObjectiveIds?: Array<string>;
+}
+
+/**
+ * ObjectiveSkillSnapshot is what an objective recorded about a skill when it
+ *  was created.
+ */
+export type ObjectiveSkillSnapshot =
+  | ObjectiveSkillSnapshot_AgentSkill
+  | ObjectiveSkillSnapshot_ToolSetSkill;
 
 /**
  * The state before this write. OBJECTIVE_STATE_UNSPECIFIED when the
@@ -3818,8 +4081,21 @@ export interface ObjectiveToolCallWithResult {
   resolvedSecrets: Array<ResolvedSecret>;
 }
 
+/**
+ * How far this secret travels down the objective's sub-agent tree, as
+ *  set at creation. On a sub-agent's objective it is what remains for
+ *  that objective's own sub-agents.
+ */
+export type ObjectiveSecretSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
 export interface Objective_Secret {
   name: string;
+  /**
+   * How far this secret travels down the objective's sub-agent tree, as
+   *  set at creation. On a sub-agent's objective it is what remains for
+   *  that objective's own sub-agents.
+   */
+  subAgentInheritance?: ObjectiveSecretSubAgentInheritance;
 }
 
 /**
@@ -3838,6 +4114,24 @@ export interface OmitToolRequest {
   /**
    * Tool ID. Accepts the canonical tool_… form or the
    *  external_id:<value> form.
+   */
+  id?: string;
+}
+
+/**
+ * Omit tool set skill request.
+ */
+export interface OmitToolSetSkillRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId?: string;
+  /**
+   * Tool set skill ID.
    */
   id?: string;
 }
@@ -4079,10 +4373,10 @@ export type RemoveAgentVariationAssignmentRequest =
   | RemoveAgentVariationAssignmentRequest_AgentPoolId;
 
 /**
- * Remove by memory layer ID. An unassigned layer returns NotFound.
+ * Remove by skill ID. An unassigned skill returns NotFound.
  *  The parent variation must still exist and be accessible.
  */
-export interface RemoveAgentVariationMemoryLayerRequest {
+export interface RemoveAgentVariationSkillRequest {
   /**
    * Workspace ID.
    */
@@ -4096,9 +4390,9 @@ export interface RemoveAgentVariationMemoryLayerRequest {
    */
   variationId?: string;
   /**
-   * Layer to detach. Accepts memlyr_… or external_id:<value>.
+   * Skill to remove. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
    */
-  memoryLayerId: string;
+  skillId: string;
 }
 
 export interface RemoveObjectiveQueuedActionRequest {
@@ -4217,6 +4511,24 @@ export interface RestoreToolRequest {
   /**
    * Tool ID. Accepts the canonical tool_… form or the
    *  external_id:<value> form.
+   */
+  id?: string;
+}
+
+/**
+ * Restore tool set skill request.
+ */
+export interface RestoreToolSetSkillRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId?: string;
+  /**
+   * Tool set skill ID.
    */
   id?: string;
 }
@@ -4388,6 +4700,73 @@ export interface SetToolCallContentRequest_TextBlock {
 }
 
 /**
+ * SkillFrontmatter holds the optional fields of the Agent Skills format, so
+ *  a skill written elsewhere keeps them.
+ */
+export interface SkillFrontmatter {
+  /**
+   * The license the skill is offered under.
+   */
+  license?: string;
+  /**
+   * What the skill needs from its environment.
+   */
+  compatibility?: string;
+  /**
+   * Free-form key-value pairs.
+   */
+  metadata?: Record<string, string>;
+}
+
+/**
+ * How the skill ran.
+ */
+export type SkillInvokedExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+/**
+ * SkillInvoked reports that the model called the skill tool for one of the
+ *  objective's skills. The skill's body is not in the event: it reaches the
+ *  model as the result of the same tool call.
+ */
+export interface SkillInvoked {
+  /**
+   * The objective's skill. Its name is the key the model called it by.
+   */
+  objectiveSkill: BareMetadata;
+  /**
+   * How the skill ran.
+   */
+  execution: SkillInvokedExecution;
+  /**
+   * The tool call that invoked the skill.
+   */
+  toolCallId: string;
+  /**
+   * The sub-agent objective the skill runs in. Set when execution is
+   *  SUB_AGENT.
+   */
+  subObjectiveId?: string;
+}
+
+/**
+ * SkillResource is one file of a skill on its server.
+ */
+export interface SkillResource {
+  /**
+   * The file's resource URI.
+   */
+  uri: string;
+  /**
+   * SHA-256 digest of the file, in the form "sha256:<hex>".
+   */
+  digest: string;
+  /**
+   * Size of the file in bytes. Absent when the server gave none.
+   */
+  sizeBytes?: string;
+}
+
+/**
  * A rule on the tool's tool set.
  */
 export interface Source_Rule {
@@ -4427,6 +4806,11 @@ export interface SubAgentSpawned {
   agent: ResourceMetadata;
   objective: OperationMetadata;
   task: string;
+  /**
+   * The skill that started the sub-agent. Unset for a sub-agent the model
+   *  called as an assigned agent. Its name is the skill's key.
+   */
+  objectiveSkill?: BareMetadata;
 }
 
 export type SubAgentUpdatedStatus = 'STATUS_UNSPECIFIED' | 'STATUS_PENDING' | 'STATUS_RUNNING' | 'STATUS_COMPLETED' | 'STATUS_FAILED' | 'STATUS_CANCELLED' | 'STATUS_WAITING' | 'STATUS_TIMED_OUT';
@@ -4436,6 +4820,15 @@ export interface SubAgentUpdated {
   objective?: BareMetadata;
   status: SubAgentUpdatedStatus;
   message?: string;
+  /**
+   * The sub-agent's reply when it completed or finished its turn. This is
+   *  structured output as JSON when available, otherwise assistant text.
+   */
+  reply?: string;
+  /**
+   * Whether reply was truncated to 8,000 characters.
+   */
+  replyTruncated?: boolean;
 }
 
 /**
@@ -4553,6 +4946,11 @@ export interface SyncCompleted {
    * Optional message with additional details.
    */
   message: string;
+  /**
+   * Number of skills the tool set's server offers after the sync. Zero for
+   *  a tool set that does not offer skills.
+   */
+  skillsSynced?: number;
 }
 
 /**
@@ -5497,6 +5895,12 @@ export interface ToolSetAdapter_MCP {
    *  Defaults to 24 hours.
    */
   taskTimeout?: string;
+  /**
+   * Offer this server's skills to agents that use the tool set. The
+   *  server must support the MCP skills extension; one that does not
+   *  simply has no skills. Off by default.
+   */
+  skillsEnabled?: boolean;
 }
 
 export type ToolSetAdapter_OpenAPI =
@@ -5594,6 +5998,101 @@ export interface ToolSetSecretInfo {
 
 export interface ToolSetSecretSpec {
   value?: string;
+}
+
+/**
+ * Output only. Use the :omit and :restore actions to change it; a tool set
+ *  sync archives a skill its server stopped offering.
+ */
+export type ToolSetSkillState = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
+
+/**
+ * ToolSetSkill is a skill an MCP tool set's server offers, as the server
+ *  described it at the last sync. Cadenya holds the description and the list
+ *  of the skill's files, not the body: an objective fetches the body from the
+ *  server the first time its model uses the skill.
+ */
+export interface ToolSetSkill {
+  /**
+   * metadata.name is the skill's name on its server.
+   */
+  metadata: ResourceMetadata;
+  spec: ToolSetSkillSpec;
+  info: ToolSetSkillInfo;
+  /**
+   * Output only. Use the :omit and :restore actions to change it; a tool set
+   *  sync archives a skill its server stopped offering.
+   */
+  state: ToolSetSkillState;
+}
+
+/**
+ * ToolSetSkillInfo is read-only data about a tool set's skill.
+ */
+export interface ToolSetSkillInfo {
+  toolSet: ResourceMetadata;
+  /**
+   * Identifies this revision of the skill within its tool set: a hash of the
+   *  URI, the frontmatter and the files. A skill that changes on the server
+   *  becomes a new ToolSetSkill and the old one is archived.
+   */
+  signature: string;
+  /**
+   * SHA-256 digest of the skill's SKILL.md, in the form "sha256:<hex>".
+   */
+  contentDigest: string;
+  /**
+   * Size of the skill's SKILL.md in bytes.
+   */
+  sizeBytes: string;
+  /**
+   * When the skill was first seen on the server.
+   */
+  createdAt?: string;
+}
+
+/**
+ * ToolSetSkillSource names the tool set whose server an objective skill comes
+ *  from. The skill's body is the server's: treat it as you would a result of
+ *  one of the tool set's tools.
+ */
+export interface ToolSetSkillSource {
+  /**
+   * The tool set. It may have been changed or deleted since.
+   */
+  toolSet: BareMetadata;
+  /**
+   * The tool set's skill as it was when the objective was created.
+   */
+  toolSetSkill: BareMetadata;
+  /**
+   * The resource URI of the skill's SKILL.md on the server.
+   */
+  uri: string;
+}
+
+/**
+ * ToolSetSkillSpec is what the server said about the skill. It cannot be
+ *  edited: it changes when the server's skill does and the tool set syncs.
+ */
+export interface ToolSetSkillSpec {
+  /**
+   * The resource URI of the skill's SKILL.md on the server.
+   */
+  uri: string;
+  /**
+   * When to use the skill, as the model is shown it.
+   */
+  description: string;
+  /**
+   * The skill's SKILL.md frontmatter as the server sent it. Stored and
+   *  returned unchanged. No field of it grants the skill anything.
+   */
+  frontmatter?: Record<string, unknown>;
+  /**
+   * Every file of the skill, SKILL.md included.
+   */
+  resources: Array<SkillResource>;
 }
 
 export interface ToolSetSpec {
@@ -6001,11 +6500,9 @@ export interface UpdateAgentScheduleRequest {
 }
 
 /**
- * Update an existing memory layer assignment. Only `position` is mutable.
- *  A new position that collides with another assignment on the same variation
- *  is rejected with InvalidArgument. An unassigned layer returns NotFound.
+ * Update agent skill request.
  */
-export interface UpdateAgentVariationMemoryLayerRequest {
+export interface UpdateAgentSkillRequest {
   /**
    * Workspace ID.
    */
@@ -6015,17 +6512,20 @@ export interface UpdateAgentVariationMemoryLayerRequest {
    */
   agentId?: string;
   /**
-   * Variation ID. Accepts the canonical `agentvar_…` form or the `external_id:<value>` form.
+   * Skill ID. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
    */
-  variationId?: string;
+  id?: string;
+  metadata?: UpdateResourceMetadata;
+  spec?: AgentSkillSpec;
   /**
-   * Layer to reposition. Accepts memlyr_… or external_id:<value>.
+   * A new body, as Markdown. 1 byte to 100 KiB. Leave it unset to keep the
+   *  body as it is.
    */
-  memoryLayerId: string;
+  content?: string;
   /**
-   * New position. Only field currently updatable on an assignment.
+   * Fields of metadata and spec to update.
    */
-  position: number;
+  updateMask?: string;
 }
 
 /**
@@ -6048,7 +6548,7 @@ export interface UpdateAgentVariationRequest {
   spec?: AgentVariationSpec;
   /**
    * Fields to update. Assignment lists are replaced as a whole, never merged.
-   *  Select spec.assignments or spec.memory_layer_assignments to replace/clear
+   *  Select spec.assignments or spec.skill_assignments to replace/clear
    *  one list. Selecting spec replaces the entire spec (including omitted lists);
    *  * replaces all mutable fields. Element/index paths are not supported.
    *  Without a mask, infer paths from non-empty fields: non-empty assignment
@@ -6056,6 +6556,40 @@ export interface UpdateAgentVariationRequest {
    *  To clear a list, explicitly include its path in the mask.
    */
   updateMask?: string;
+}
+
+/**
+ * How the skill runs on this variation from now on. Objectives already
+ *  running keep the mode they started with.
+ */
+export type UpdateAgentVariationSkillRequestExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+/**
+ * Update an existing skill assignment. Only `execution` is mutable. An
+ *  unassigned skill returns NotFound.
+ */
+export interface UpdateAgentVariationSkillRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * Agent ID. Accepts the canonical `agent_…` form or the `external_id:<value>` form.
+   */
+  agentId?: string;
+  /**
+   * Variation ID. Accepts the canonical `agentvar_…` form or the `external_id:<value>` form.
+   */
+  variationId?: string;
+  /**
+   * Skill whose assignment changes. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
+   */
+  skillId: string;
+  /**
+   * How the skill runs on this variation from now on. Objectives already
+   *  running keep the mode they started with.
+   */
+  execution: UpdateAgentVariationSkillRequestExecution;
 }
 
 export interface UpdateMemoryEntryRequest {
@@ -6357,23 +6891,27 @@ export type VariationAssignment =
   | VariationAssignment_AgentPoolId;
 
 /**
- * A whole memory layer in a variation's baseline memory cascade. Identified
- *  by the memory layer ID; no assignment junction ID is exposed. Entry pinning
- *  remains an objective-level capability.
+ * How the skill runs on this variation. Unset on input means inline. Reads
+ *  always return the mode in effect.
  */
-export interface VariationMemoryLayerAssignment {
+export type VariationSkillAssignmentExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+/**
+ * A skill of the variation's agent that this variation activates, and how it
+ *  runs there. Identified by the skill ID; no assignment junction ID is
+ *  exposed.
+ */
+export interface VariationSkillAssignment {
   /**
-   * Accepts the canonical memlyr_… ID or external_id:<value> on input.
+   * Accepts the canonical agentskill_… ID or external_id:<value> on input.
    *  Reads always return the canonical ID.
    */
-  memoryLayerId: string;
+  skillId: string;
   /**
-   * Position is specificity: lower positions are consulted first; the highest
-   *  position is the most general fallback. Gaps and zero are valid. Positions
-   *  must be unique within a variation. Explicitly required in a full spec;
-   *  only AddAgentVariationMemoryLayer can choose an append position for you.
+   * How the skill runs on this variation. Unset on input means inline. Reads
+   *  always return the mode in effect.
    */
-  position: number;
+  execution: VariationSkillAssignmentExecution;
 }
 
 export interface VerifyTrustedEndpointRequest {
@@ -6423,7 +6961,7 @@ export type WebhookDeliveryDataStatus = 'WEBHOOK_DELIVERY_STATUS_UNSPECIFIED' | 
 /**
  * The type of objective event that triggered this webhook delivery
  */
-export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED';
+export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED';
 
 export interface WebhookDeliveryData {
   /**
@@ -6635,6 +7173,14 @@ export interface WidgetSessionInfo {
 }
 
 /**
+ * Whether the sub-agents a conversation starts receive the session's
+ *  pinned_parameters. Unset means none do, so a sub-agent's tool calls are
+ *  not held to the pinned values. Flows to every objective the session
+ *  creates, as CreateObjectiveRequest.sub_agent_inheritance.
+ */
+export type WidgetSessionSpecSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
+/**
  * WidgetSessionSpec is the configuration of a session, fixed at mint.
  */
 export interface WidgetSessionSpec {
@@ -6685,7 +7231,20 @@ export interface WidgetSessionSpec {
    *  differently named parameters.
    */
   pinnedParameters?: Record<string, string>;
+  /**
+   * Whether the sub-agents a conversation starts receive the session's
+   *  pinned_parameters. Unset means none do, so a sub-agent's tool calls are
+   *  not held to the pinned values. Flows to every objective the session
+   *  creates, as CreateObjectiveRequest.sub_agent_inheritance.
+   */
+  subAgentInheritance?: WidgetSessionSpecSubAgentInheritance;
 }
+
+/**
+ * How far this secret travels down the sub-agent tree of each
+ *  conversation the session creates.
+ */
+export type WidgetSessionSecretSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
 /**
  * Secret is the name-only echo of a secret attached to the session. Values
@@ -6693,6 +7252,11 @@ export interface WidgetSessionSpec {
  */
 export interface WidgetSession_Secret {
   name: string;
+  /**
+   * How far this secret travels down the sub-agent tree of each
+   *  conversation the session creates.
+   */
+  subAgentInheritance?: WidgetSessionSecretSubAgentInheritance;
 }
 
 /**
@@ -7226,6 +7790,11 @@ export interface ObjectiveEventData_ToolTaskFinished {
   toolTaskFinished: ToolTaskFinished;
 }
 
+export interface ObjectiveEventData_SkillInvoked {
+  type: 'skillInvoked';
+  skillInvoked: SkillInvoked;
+}
+
 export interface CallableTool_Tool {
   type: 'tool';
   tool: ResourceMetadata;
@@ -7356,6 +7925,66 @@ export interface SetToolCallContentRequest_ContentBlock_Image {
 export interface SetToolCallContentRequest_ContentBlock_Audio {
   type: 'audio';
   audio: SetToolCallContentRequest_AudioBlock;
+}
+
+/**
+ * How the skill runs when the model invokes it.
+ */
+export type ObjectiveSkillSnapshotAgentSkillExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+export interface ObjectiveSkillSnapshot_AgentSkill {
+  type: 'agentSkill';
+  agentSkill: AgentSkillSource;
+  /**
+   * The key the model passes to the skill tool. Unique within the objective.
+   */
+  key: string;
+  /**
+   * What the skill does and when to use it, as listed in the system prompt.
+   */
+  description: string;
+  /**
+   * How the skill runs when the model invokes it.
+   */
+  execution: ObjectiveSkillSnapshotAgentSkillExecution;
+  /**
+   * SHA-256 digest of the body, in the form "sha256:<hex>".
+   */
+  contentDigest: string;
+  /**
+   * Size of the body in bytes.
+   */
+  sizeBytes: string;
+}
+
+/**
+ * How the skill runs when the model invokes it.
+ */
+export type ObjectiveSkillSnapshotToolSetSkillExecution = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+export interface ObjectiveSkillSnapshot_ToolSetSkill {
+  type: 'toolSetSkill';
+  toolSetSkill: ToolSetSkillSource;
+  /**
+   * The key the model passes to the skill tool. Unique within the objective.
+   */
+  key: string;
+  /**
+   * What the skill does and when to use it, as listed in the system prompt.
+   */
+  description: string;
+  /**
+   * How the skill runs when the model invokes it.
+   */
+  execution: ObjectiveSkillSnapshotToolSetSkillExecution;
+  /**
+   * SHA-256 digest of the body, in the form "sha256:<hex>".
+   */
+  contentDigest: string;
+  /**
+   * Size of the body in bytes.
+   */
+  sizeBytes: string;
 }
 
 export interface AddAgentVariationAssignmentRequest_ToolId {
@@ -7647,13 +8276,34 @@ export type AgentServiceListAgentsVariationSelectionMode = 'VARIATION_SELECTION_
 
 export type AgentServiceListAgentFeedbackSentiment = 'FEEDBACK_SENTIMENT_UNSPECIFIED' | 'FEEDBACK_SENTIMENT_POSITIVE' | 'FEEDBACK_SENTIMENT_NEGATIVE';
 
-export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED';
+/**
+ * How the skill runs on this variation. Unset means inline.
+ */
+export type AddAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
 
-export type MemoryServiceListMemoryLayersType = 'MEMORY_LAYER_TYPE_UNSPECIFIED' | 'MEMORY_LAYER_TYPE_EPISODIC' | 'MEMORY_LAYER_TYPE_SKILLS';
+/**
+ * How the skill runs on this variation from now on. Objectives already
+ *  running keep the mode they started with.
+ */
+export type UpdateAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
+
+export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED';
 
 export type ModelServiceListModelsState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' | 'STATE_DISABLED';
 
 export type ObjectiveServiceListObjectivesState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
+
+/**
+ * Whether the sub-agents this objective starts receive its
+ *  pinned_parameters and system_prompt_data. Unset means none do.
+ * 
+ *  A sub-agent that receives them gets a copy of pinned_parameters, and
+ *  system_prompt_data merged over the data the model chose for it: where
+ *  both set the same top-level key, this objective's value is used. The
+ *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+ *  first_user_message_data is never passed on.
+ */
+export type CreateObjectiveRequestSubAgentInheritance2 = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
 export type ObjectiveServiceListObjectiveElicitationsState = 'OBJECTIVE_ELICITATION_STATE_UNSPECIFIED' | 'OBJECTIVE_ELICITATION_STATE_CREATED' | 'OBJECTIVE_ELICITATION_STATE_PENDING' | 'OBJECTIVE_ELICITATION_STATE_RESPONDED' | 'OBJECTIVE_ELICITATION_STATE_EXPIRED' | 'OBJECTIVE_ELICITATION_STATE_CANCELLED';
 
@@ -7668,7 +8318,21 @@ export type ObjectiveServiceListObjectiveToolCallsStatus = 'TOOL_CALL_STATUS_UNS
 
 export type ObjectiveServiceListObjectiveToolCallsExecutionStatus = 'TOOL_CALL_EXECUTION_STATUS_UNSPECIFIED' | 'TOOL_CALL_EXECUTION_STATUS_PENDING' | 'TOOL_CALL_EXECUTION_STATUS_RUNNING' | 'TOOL_CALL_EXECUTION_STATUS_COMPLETED' | 'TOOL_CALL_EXECUTION_STATUS_ERRORED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_CONTENT' | 'TOOL_CALL_EXECUTION_STATUS_INTERRUPTED' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_INPUT' | 'TOOL_CALL_EXECUTION_STATUS_WAITING_FOR_TASK';
 
+/**
+ * Whether the sub-agents this objective starts receive its
+ *  pinned_parameters and system_prompt_data. Unset means none do.
+ * 
+ *  A sub-agent that receives them gets a copy of pinned_parameters, and
+ *  system_prompt_data merged over the data the model chose for it: where
+ *  both set the same top-level key, this objective's value is used. The
+ *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+ *  first_user_message_data is never passed on.
+ */
+export type CreateAndStreamObjectiveRequestSubAgentInheritance2 = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+
 export type ToolServiceListToolSetsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED';
+
+export type ToolServiceListToolSetSkillsStates = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
 
 export type ToolServiceListToolsStates = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
 
@@ -7738,12 +8402,25 @@ export interface CreateAgentVariationRequestParam {
 }
 
 export interface MemoryLayerSpecParam {
-  type: MemoryLayerSpecType;
   /**
-   * Human-readable description of the layer's purpose. Encouraged for
-   *  user-created layers; system-managed layers may have a generated description.
+   * Human-readable description of the layer's purpose. Layers the runtime
+   *  creates have a generated description.
    */
   description?: string;
+  /**
+   * The agent this memory belongs to. Required on create, where it accepts
+   *  the canonical agent_… ID or external_id:<value>; reads return the
+   *  canonical ID. Cannot be changed. Empty only on layers created before
+   *  layers belonged to agents; no objective reads those by scope.
+   */
+  agentId: string;
+  /**
+   * Separates several layers of the same agent, tenant and subject. An
+   *  objective created with this episodic_memory key reads and writes the
+   *  layer; a layer with no key is read by every objective in its scope.
+   *  Optional on create; cannot be changed.
+   */
+  episodicKey: string;
 }
 
 export interface ObjectiveEpisodicConfigParam {
@@ -7831,6 +8508,13 @@ export interface WidgetSessionSpecParam {
    *  differently named parameters.
    */
   pinnedParameters?: Record<string, string>;
+  /**
+   * Whether the sub-agents a conversation starts receive the session's
+   *  pinned_parameters. Unset means none do, so a sub-agent's tool calls are
+   *  not held to the pinned values. Flows to every objective the session
+   *  creates, as CreateObjectiveRequest.sub_agent_inheritance.
+   */
+  subAgentInheritance?: WidgetSessionSpecSubAgentInheritance;
 }
 
 export interface ToolSpec_Config_OpenapiParam {
@@ -7935,8 +8619,9 @@ export function wireCreateAgentVariationRequest(value: CreateAgentVariationReque
 export function wireMemoryLayerSpec(value: MemoryLayerSpecParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
-  if (value.type !== undefined) out["type"] = value.type;
   if (value.description !== undefined) out["description"] = value.description;
+  if (value.agentId !== undefined) out["agentId"] = value.agentId;
+  if (value.episodicKey !== undefined) out["episodicKey"] = value.episodicKey;
   return out;
 }
 
@@ -7986,6 +8671,7 @@ export function wireWidgetSessionSpec(value: WidgetSessionSpecParam | null | und
   if (value.subject !== undefined) out["subject"] = value.subject;
   if (value.expiresAt !== undefined) out["expiresAt"] = value.expiresAt;
   if (value.pinnedParameters !== undefined) out["pinnedParameters"] = value.pinnedParameters;
+  if (value.subAgentInheritance !== undefined) out["subAgentInheritance"] = value.subAgentInheritance;
   return out;
 }
 

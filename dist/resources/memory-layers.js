@@ -26,7 +26,7 @@ export class MemoryLayers {
         if (workspaceId === undefined)
             throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
         const _base = snapshotParams(params);
-        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/memory_layers`, query: { limit: params?.limit, cursor: params?.cursor, prefix: params?.prefix, query: params?.query, type: params?.type, agentId: params?.agentId, episodicKeyPrefix: params?.episodicKeyPrefix, labels: params?.labels, tenantId: params?.tenantId, subjectId: params?.subjectId, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo } }, options);
+        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/memory_layers`, query: { limit: params?.limit, cursor: params?.cursor, prefix: params?.prefix, query: params?.query, agentId: params?.agentId, episodicKeyPrefix: params?.episodicKeyPrefix, labels: params?.labels, tenantId: params?.tenantId, subjectId: params?.subjectId, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo } }, options);
         return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.list({ ..._base, cursor: cursor }, options));
     }
     /**
@@ -34,7 +34,7 @@ export class MemoryLayers {
      *
      * @example
      * ```ts
-     * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { type: 'MEMORY_LAYER_TYPE_EPISODIC' } });
+     * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { agentId: 'sample', episodicKey: 'sample' } });
      * ```
      */
     create(params, options) {

@@ -1,7 +1,7 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { MemoryEntries } from './memory-entries.js';
-import type { CreateResourceMetadata, MemoryLayer, MemoryLayerSpecParam, MemoryServiceListMemoryLayersType, SubjectAssertion, TenantAssertion, UpdateResourceMetadata } from '../types.js';
+import type { CreateResourceMetadata, MemoryLayer, MemoryLayerSpecParam, SubjectAssertion, TenantAssertion, UpdateResourceMetadata } from '../types.js';
 export interface MemoryLayerListParams {
     /**
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
@@ -24,15 +24,11 @@ export interface MemoryLayerListParams {
      */
     query?: string;
     /**
-     * Filter by layer type
-     */
-    type?: MemoryServiceListMemoryLayersType;
-    /**
-     * Filter to episodic layers belonging to this agent.
+     * Filter to layers belonging to this agent.
      */
     agentId?: string;
     /**
-     * Filter to episodic layers whose episodic key starts with this prefix
+     * Filter to layers whose episodic key starts with this prefix
      *  (e.g. "customer/" matches "customer/42" and "customer/43"). Useful for
      *  namespaced keys, similar to a redis key scan.
      */
@@ -44,12 +40,12 @@ export interface MemoryLayerListParams {
      */
     labels?: string;
     /**
-     * Filter to episodic layers scoped to a tenant. Accepts the canonical
+     * Filter to layers narrowed to a tenant. Accepts the canonical
      *  `tenant_…` form or the `external_id:<value>` form.
      */
     tenantId?: string;
     /**
-     * Filter to episodic layers scoped to a subject. Accepts the canonical
+     * Filter to layers narrowed to a subject. Accepts the canonical
      *  `subj_…` form or the `external_id:<value>` form; the external_id form is
      *  scoped within a tenant and requires `tenant_id` to also be set.
      */
@@ -71,10 +67,10 @@ export interface MemoryLayerCreateParams {
      */
     workspaceId?: string;
     /**
-     * Optional tenant assertion: the customer's org or company identifier for
-     *  the end users this layer serves. Upserts the tenant record, the same way
-     *  as on CreateObjectiveRequest, so a layer can be prepared for a tenant
-     *  before any of its objectives exist.
+     * Optional tenant assertion: narrows the layer to the customer's org or
+     *  company. Upserts the tenant record, the same way as on
+     *  CreateObjectiveRequest, so a layer can be prepared for a tenant before any
+     *  of its objectives exist.
      */
     tenant?: TenantAssertion;
     /**
@@ -125,7 +121,7 @@ export declare class MemoryLayers {
      *
      * @example
      * ```ts
-     * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { type: 'MEMORY_LAYER_TYPE_EPISODIC' } });
+     * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { agentId: 'sample', episodicKey: 'sample' } });
      * ```
      */
     create(params: MemoryLayerCreateParams, options?: RequestOptions): APIPromise<MemoryLayer>;
