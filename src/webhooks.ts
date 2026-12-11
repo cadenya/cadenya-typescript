@@ -89,6 +89,11 @@ export type ObjectiveEventToolElicitationRespondedWebhookEvent = ObjectiveEventW
 export type ObjectiveEventToolTaskStartedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_task_started' };
 
 /**
+ * Skill invoked event
+ */
+export type ObjectiveEventSkillInvokedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.skill_invoked' };
+
+/**
  * Tool task finished event
  */
 export type ObjectiveEventToolTaskFinishedWebhookEvent = ObjectiveEventWebhookData & { type: 'objective_event.tool_task_finished' };
@@ -111,6 +116,7 @@ export type UnwrapWebhookEvent =
   | ObjectiveEventToolElicitationRequestedWebhookEvent
   | ObjectiveEventToolElicitationRespondedWebhookEvent
   | ObjectiveEventToolTaskStartedWebhookEvent
+  | ObjectiveEventSkillInvokedWebhookEvent
   | ObjectiveEventToolTaskFinishedWebhookEvent;
 
 export class Webhooks {

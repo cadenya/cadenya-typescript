@@ -40,7 +40,7 @@ export class Objectives {
             const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
             if (workspaceId === undefined)
                 throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt } };
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance } };
         }, options);
     }
     /**
@@ -254,6 +254,41 @@ export class Objectives {
         }, options);
     }
     /**
+     * List objective skills
+     *
+     * @example
+     * ```ts
+     * const page = await client.objectives.listSkills('objective_123');
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    async listSkills(objectiveId, params, options) {
+        const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+        if (workspaceId === undefined)
+            throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+        const _base = snapshotParams(params);
+        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/skills`, query: { limit: params?.limit, cursor: params?.cursor } }, options);
+        return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listSkills(objectiveId, { ..._base, cursor: cursor }, options));
+    }
+    /**
+     * Get an objective skill
+     *
+     * @example
+     * ```ts
+     * const objectiveSkillDetail = await client.objectives.retrieveSkill('objective_123', 'skill_123');
+     * ```
+     */
+    retrieveSkill(objectiveId, skillId, params, options) {
+        return this._client.requestAPI(() => {
+            const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+            if (workspaceId === undefined)
+                throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+            return { method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/skills/${pathSegment('skillId', skillId)}` };
+        }, options);
+    }
+    /**
      * List objective tool calls
      *
      * @example
@@ -434,7 +469,7 @@ export class Objectives {
         const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
         if (workspaceId === undefined)
             throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-        const _spec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, includeDeltas: params.includeDeltas }, stream: true };
+        const _spec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance, includeDeltas: params.includeDeltas }, stream: true };
         const response = await this._client.rawRequest(_spec, options);
         return new Stream(response, options?.signal, options?.lastEventId, ['ping', 'open'], options?.reconnect === false ? undefined : (lastEventId, signal) => this._client.rawRequest(_spec, { ...options, lastEventId, signal }));
     }

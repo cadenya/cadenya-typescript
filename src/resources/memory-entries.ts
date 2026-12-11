@@ -18,7 +18,7 @@ export interface MemoryEntryListParams {
    */
   cursor?: string;
   /**
-   * Filter by key prefix (e.g., "skills/postmortem/" to list all entries
+   * Filter by key prefix (e.g., "customers/acme/" to list all entries
    *  under that hierarchy). Matches against the entry's key, not its name.
    */
   prefix?: string;

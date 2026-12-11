@@ -3,7 +3,7 @@
 import { HttpClient, RequestOptions, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { MemoryEntries } from './memory-entries.js';
-import type { CreateResourceMetadata, ListMemoryLayersResponse, MemoryLayer, MemoryLayerSpecParam, MemoryServiceListMemoryLayersType, SubjectAssertion, TenantAssertion, UpdateResourceMetadata } from '../types.js';
+import type { CreateResourceMetadata, ListMemoryLayersResponse, MemoryLayer, MemoryLayerSpecParam, SubjectAssertion, TenantAssertion, UpdateResourceMetadata } from '../types.js';
 import { wireMemoryLayerSpec } from '../types.js';
 
 export interface MemoryLayerListParams {
@@ -28,15 +28,11 @@ export interface MemoryLayerListParams {
    */
   query?: string;
   /**
-   * Filter by layer type
-   */
-  type?: MemoryServiceListMemoryLayersType;
-  /**
-   * Filter to episodic layers belonging to this agent.
+   * Filter to layers belonging to this agent.
    */
   agentId?: string;
   /**
-   * Filter to episodic layers whose episodic key starts with this prefix
+   * Filter to layers whose episodic key starts with this prefix
    *  (e.g. "customer/" matches "customer/42" and "customer/43"). Useful for
    *  namespaced keys, similar to a redis key scan.
    */
@@ -48,12 +44,12 @@ export interface MemoryLayerListParams {
    */
   labels?: string;
   /**
-   * Filter to episodic layers scoped to a tenant. Accepts the canonical
+   * Filter to layers narrowed to a tenant. Accepts the canonical
    *  `tenant_…` form or the `external_id:<value>` form.
    */
   tenantId?: string;
   /**
-   * Filter to episodic layers scoped to a subject. Accepts the canonical
+   * Filter to layers narrowed to a subject. Accepts the canonical
    *  `subj_…` form or the `external_id:<value>` form; the external_id form is
    *  scoped within a tenant and requires `tenant_id` to also be set.
    */
@@ -76,10 +72,10 @@ export interface MemoryLayerCreateParams {
    */
   workspaceId?: string;
   /**
-   * Optional tenant assertion: the customer's org or company identifier for
-   *  the end users this layer serves. Upserts the tenant record, the same way
-   *  as on CreateObjectiveRequest, so a layer can be prepared for a tenant
-   *  before any of its objectives exist.
+   * Optional tenant assertion: narrows the layer to the customer's org or
+   *  company. Upserts the tenant record, the same way as on
+   *  CreateObjectiveRequest, so a layer can be prepared for a tenant before any
+   *  of its objectives exist.
    */
   tenant?: TenantAssertion;
   /**
@@ -134,7 +130,7 @@ export class MemoryLayers {
     const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
     const _base = snapshotParams(params);
-    const response = await this._client.request<ListMemoryLayersResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/memory_layers`, query: { limit: params?.limit, cursor: params?.cursor, prefix: params?.prefix, query: params?.query, type: params?.type, agentId: params?.agentId, episodicKeyPrefix: params?.episodicKeyPrefix, labels: params?.labels, tenantId: params?.tenantId, subjectId: params?.subjectId, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo } }, options);
+    const response = await this._client.request<ListMemoryLayersResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/memory_layers`, query: { limit: params?.limit, cursor: params?.cursor, prefix: params?.prefix, query: params?.query, agentId: params?.agentId, episodicKeyPrefix: params?.episodicKeyPrefix, labels: params?.labels, tenantId: params?.tenantId, subjectId: params?.subjectId, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo } }, options);
     return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.list({ ..._base, cursor: cursor }, options));
   }
 
@@ -143,7 +139,7 @@ export class MemoryLayers {
    * 
    * @example
    * ```ts
-   * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { type: 'MEMORY_LAYER_TYPE_EPISODIC' } });
+   * const memoryLayer = await client.memoryLayers.create({ metadata: { name: 'sample' }, spec: { agentId: 'sample', episodicKey: 'sample' } });
    * ```
    */
   create(params: MemoryLayerCreateParams, options?: RequestOptions): APIPromise<MemoryLayer> {

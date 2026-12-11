@@ -3,6 +3,7 @@
 import { HttpClient, RequestOptions, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { AgentSchedules } from './agent-schedules.js';
+import { AgentSkills } from './agent-skills.js';
 import { AgentVariations } from './agent-variations.js';
 import type { Agent, AgentServiceListAgentFeedbackSentiment, AgentServiceListAgentWebhookDeliveriesEventType, AgentServiceListAgentsState, AgentServiceListAgentsVariationSelectionMode, AgentSpec, CreateAgentVariationRequestParam, CreateResourceMetadata, ListAgentFeedbackResponse, ListAgentWebhookDeliveriesResponse, ListAgentsResponse, ObjectiveFeedback, UpdateResourceMetadata, WebhookDelivery } from '../types.js';
 import { wireCreateAgentVariationRequest } from '../types.js';
@@ -66,7 +67,7 @@ export interface AgentCreateParams {
   workspaceId?: string;
   /**
    * Optional default variation to add to the agent on create. Its spec accepts
-   *  assignments and memory_layer_assignments using the same atomic validation
+   *  assignments and skill_assignments using the same atomic validation
    *  as CreateAgentVariation. Failure rejects the entire agent creation.
    */
   defaultVariation?: CreateAgentVariationRequestParam;
@@ -220,9 +221,11 @@ export interface AgentUnpublishParams {
 
 export class Agents {
   readonly schedules: AgentSchedules;
+  readonly skills: AgentSkills;
   readonly variations: AgentVariations;
   constructor(private readonly _client: HttpClient) {
     this.schedules = new AgentSchedules(_client);
+    this.skills = new AgentSkills(_client);
     this.variations = new AgentVariations(_client);
   }
 

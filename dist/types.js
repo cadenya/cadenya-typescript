@@ -55,10 +55,12 @@ export function wireMemoryLayerSpec(value) {
     if (value == null || typeof value !== 'object')
         return value;
     const out = {};
-    if (value.type !== undefined)
-        out["type"] = value.type;
     if (value.description !== undefined)
         out["description"] = value.description;
+    if (value.agentId !== undefined)
+        out["agentId"] = value.agentId;
+    if (value.episodicKey !== undefined)
+        out["episodicKey"] = value.episodicKey;
     return out;
 }
 export function wireObjectiveEpisodicConfig(value) {
@@ -120,6 +122,8 @@ export function wireWidgetSessionSpec(value) {
         out["expiresAt"] = value.expiresAt;
     if (value.pinnedParameters !== undefined)
         out["pinnedParameters"] = value.pinnedParameters;
+    if (value.subAgentInheritance !== undefined)
+        out["subAgentInheritance"] = value.subAgentInheritance;
     return out;
 }
 export function wireToolSpec_Config_Openapi(value) {

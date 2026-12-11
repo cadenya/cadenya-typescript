@@ -2,15 +2,18 @@
 import { pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { AgentSchedules } from './agent-schedules.js';
+import { AgentSkills } from './agent-skills.js';
 import { AgentVariations } from './agent-variations.js';
 import { wireCreateAgentVariationRequest } from '../types.js';
 export class Agents {
     _client;
     schedules;
+    skills;
     variations;
     constructor(_client) {
         this._client = _client;
         this.schedules = new AgentSchedules(_client);
+        this.skills = new AgentSkills(_client);
         this.variations = new AgentVariations(_client);
     }
     /**

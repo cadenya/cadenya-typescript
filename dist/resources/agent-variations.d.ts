@@ -1,6 +1,6 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
-import type { AddAgentVariationAssignmentRequestParam, AgentVariation, AgentVariationSpec, CreateResourceMetadata, RemoveAgentVariationAssignmentRequestParam, UpdateResourceMetadata } from '../types.js';
+import type { AddAgentVariationAssignmentRequestParam, AddAgentVariationSkillRequestExecution2, AgentVariation, AgentVariationSpec, CreateResourceMetadata, RemoveAgentVariationAssignmentRequestParam, UpdateAgentVariationSkillRequestExecution2, UpdateResourceMetadata } from '../types.js';
 export interface AgentVariationListParams {
     /**
      * Workspace ID.
@@ -69,7 +69,7 @@ export interface AgentVariationUpdateParams {
     spec?: AgentVariationSpec;
     /**
      * Fields to update. Assignment lists are replaced as a whole, never merged.
-     *  Select spec.assignments or spec.memory_layer_assignments to replace/clear
+     *  Select spec.assignments or spec.skill_assignments to replace/clear
      *  one list. Selecting spec replaces the entire spec (including omitted lists);
      *  * replaces all mutable fields. Element/index paths are not supported.
      *  Without a mask, infer paths from non-empty fields: non-empty assignment
@@ -86,11 +86,11 @@ export type AgentVariationAddAssignmentParams = AddAgentVariationAssignmentReque
      */
     workspaceId?: string;
 };
-export interface AgentVariationAddMemoryLayerParams {
+export interface AgentVariationAddSkillParams {
     /**
-     * Layer to attach. Accepts the canonical `memlyr_…` form or the `external_id:<value>` form.
+     * Skill to assign. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
      */
-    memoryLayerId: string;
+    skillId: string;
     /**
      * Workspace ID.
      *
@@ -98,11 +98,9 @@ export interface AgentVariationAddMemoryLayerParams {
      */
     workspaceId?: string;
     /**
-     * Position in the baseline cascade (lower = more specific). If
-     *  omitted, the server appends at the most general end (max existing
-     *  position + 1).
+     * How the skill runs on this variation. Unset means inline.
      */
-    position?: number;
+    execution?: AddAgentVariationSkillRequestExecution2;
 }
 export type AgentVariationRemoveAssignmentParams = RemoveAgentVariationAssignmentRequestParam & {
     /**
@@ -112,11 +110,11 @@ export type AgentVariationRemoveAssignmentParams = RemoveAgentVariationAssignmen
      */
     workspaceId?: string;
 };
-export interface AgentVariationRemoveMemoryLayerParams {
+export interface AgentVariationRemoveSkillParams {
     /**
-     * Layer to detach. Accepts memlyr_… or external_id:<value>.
+     * Skill to remove. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
      */
-    memoryLayerId: string;
+    skillId: string;
     /**
      * Workspace ID.
      *
@@ -124,15 +122,16 @@ export interface AgentVariationRemoveMemoryLayerParams {
      */
     workspaceId?: string;
 }
-export interface AgentVariationUpdateMemoryLayerParams {
+export interface AgentVariationUpdateSkillParams {
     /**
-     * Layer to reposition. Accepts memlyr_… or external_id:<value>.
+     * Skill whose assignment changes. Accepts the canonical `agentskill_…` form or the `external_id:<value>` form.
      */
-    memoryLayerId: string;
+    skillId: string;
     /**
-     * New position. Only field currently updatable on an assignment.
+     * How the skill runs on this variation from now on. Objectives already
+     *  running keep the mode they started with.
      */
-    position: number;
+    execution: UpdateAgentVariationSkillRequestExecution2;
     /**
      * Workspace ID.
      *
@@ -201,14 +200,14 @@ export declare class AgentVariations {
      */
     addAssignment(agentId: string, variationId: string, params: AgentVariationAddAssignmentParams, options?: RequestOptions): APIPromise<AgentVariation>;
     /**
-     * Attach a memory layer to a variation
+     * Assign a skill to a variation
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.addMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample' });
+     * const agentVariation = await client.agents.variations.addSkill('agent_123', 'variation_123', { skillId: 'sample' });
      * ```
      */
-    addMemoryLayer(agentId: string, variationId: string, params: AgentVariationAddMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>;
+    addSkill(agentId: string, variationId: string, params: AgentVariationAddSkillParams, options?: RequestOptions): APIPromise<AgentVariation>;
     /**
      * Remove an assignment from a variation
      *
@@ -219,22 +218,22 @@ export declare class AgentVariations {
      */
     removeAssignment(agentId: string, variationId: string, params: AgentVariationRemoveAssignmentParams, options?: RequestOptions): APIPromise<AgentVariation>;
     /**
-     * Remove a memory layer assignment from a variation
+     * Remove a skill assignment from a variation
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.removeMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample' });
+     * const agentVariation = await client.agents.variations.removeSkill('agent_123', 'variation_123', { skillId: 'sample' });
      * ```
      */
-    removeMemoryLayer(agentId: string, variationId: string, params: AgentVariationRemoveMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>;
+    removeSkill(agentId: string, variationId: string, params: AgentVariationRemoveSkillParams, options?: RequestOptions): APIPromise<AgentVariation>;
     /**
-     * Update a variation's memory layer assignment
+     * Update a variation's skill assignment
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.updateMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample', position: 1 });
+     * const agentVariation = await client.agents.variations.updateSkill('agent_123', 'variation_123', { skillId: 'sample', execution: 'SKILL_EXECUTION_INLINE' });
      * ```
      */
-    updateMemoryLayer(agentId: string, variationId: string, params: AgentVariationUpdateMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>;
+    updateSkill(agentId: string, variationId: string, params: AgentVariationUpdateSkillParams, options?: RequestOptions): APIPromise<AgentVariation>;
 }
 //# sourceMappingURL=agent-variations.d.ts.map

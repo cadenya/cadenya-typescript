@@ -2,8 +2,81 @@
 
 import { HttpClient, RequestOptions, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
-import type { CreateResourceMetadata, ListToolsResponse, Tool, ToolServiceListToolsStates, ToolSpecParam, UpdateResourceMetadata } from '../types.js';
+import type { CreateResourceMetadata, ListToolSetSkillsResponse, ListToolsResponse, Tool, ToolServiceListToolSetSkillsStates, ToolServiceListToolsStates, ToolSetSkill, ToolSpecParam, UpdateResourceMetadata } from '../types.js';
 import { wireToolSpec } from '../types.js';
+
+export interface ToolListSetSkillsParams {
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId: string;
+  /**
+   * Workspace ID.
+   * 
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+  /**
+   * Maximum number of results to return.
+   */
+  limit?: number;
+  /**
+   * Pagination cursor from previous response.
+   */
+  cursor?: string;
+  /**
+   * Free-form search over name and description.
+   */
+  query?: string;
+  /**
+   * Filter by state. Multiple values are OR'd together. When empty, archived
+   *  skills are left out.
+   */
+  states?: Array<ToolServiceListToolSetSkillsStates>;
+  /**
+   * Sort order for results (asc or desc by creation time).
+   */
+  sortOrder?: string;
+}
+
+export interface ToolRetrieveSetSkillParams {
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId: string;
+  /**
+   * Workspace ID.
+   * 
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+}
+
+export interface ToolOmitSetSkillParams {
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId: string;
+  /**
+   * Workspace ID.
+   * 
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+}
+
+export interface ToolRestoreSetSkillParams {
+  /**
+   * Tool set ID. Accepts the canonical `toolset_…` form or the `external_id:<value>` form.
+   */
+  toolSetId: string;
+  /**
+   * Workspace ID.
+   * 
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+}
 
 export interface ToolListParams {
   /**
@@ -118,6 +191,73 @@ export interface ToolRestoreParams {
 
 export class Tools {
   constructor(private readonly _client: HttpClient) {}
+
+  /**
+   * List a tool set's skills
+   * 
+   * @example
+   * ```ts
+   * const page = await client.toolSets.tools.listSetSkills({ toolSetId: 'tool_set_123' });
+   * for await (const item of page) {
+   *   // auto-fetches every page
+   * }
+   * ```
+   */
+  async listSetSkills(params: ToolListSetSkillsParams, options?: RequestOptions): Promise<Page<ToolSetSkill>> {
+    const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+    if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+    const _base = snapshotParams(params);
+    const response = await this._client.request<ListToolSetSkillsResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills`, query: { limit: params.limit, cursor: params.cursor, query: params.query, states: params.states, sortOrder: params.sortOrder } }, options);
+    return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listSetSkills({ ..._base, cursor: cursor }, options));
+  }
+
+  /**
+   * Get a tool set's skill
+   * 
+   * @example
+   * ```ts
+   * const toolSetSkill = await client.toolSets.tools.retrieveSetSkill('_123', { toolSetId: 'tool_set_123' });
+   * ```
+   */
+  retrieveSetSkill(id: string, params: ToolRetrieveSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill> {
+    return this._client.requestAPI<ToolSetSkill>(() => {
+      const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+      if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+      return { method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}` };
+    }, options);
+  }
+
+  /**
+   * Omit a tool set's skill
+   * 
+   * @example
+   * ```ts
+   * const toolSetSkill = await client.toolSets.tools.omitSetSkill('_123', { toolSetId: 'tool_set_123' });
+   * ```
+   */
+  omitSetSkill(id: string, params: ToolOmitSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill> {
+    return this._client.requestAPI<ToolSetSkill>(() => {
+      const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+      if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}:omit` };
+    }, options);
+  }
+
+  /**
+   * Restore a tool set's skill
+   * 
+   * @example
+   * ```ts
+   * const toolSetSkill = await client.toolSets.tools.restoreSetSkill('_123', { toolSetId: 'tool_set_123' });
+   * ```
+   */
+  restoreSetSkill(id: string, params: ToolRestoreSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill> {
+    return this._client.requestAPI<ToolSetSkill>(() => {
+      const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+      if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/tool_sets/${pathSegment('toolSetId', params.toolSetId)}/skills/${pathSegment('id', id)}:restore` };
+    }, options);
+  }
 
   /**
    * List tools

@@ -3,7 +3,7 @@
 import { HttpClient, RequestOptions, RequestSpec, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { Stream } from '../core/sse.js';
-import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, ListObjectiveContextWindowsResponse, ListObjectiveElicitationsResponse, ListObjectiveEventsResponse, ListObjectiveFeedbackResponse, ListObjectiveQueuedActionsResponse, ListObjectiveToolCallsResponse, ListObjectiveToolsResponse, ListObjectivesResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
+import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, ListObjectiveContextWindowsResponse, ListObjectiveElicitationsResponse, ListObjectiveEventsResponse, ListObjectiveFeedbackResponse, ListObjectiveQueuedActionsResponse, ListObjectiveSkillsResponse, ListObjectiveToolCallsResponse, ListObjectiveToolsResponse, ListObjectivesResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
 import { wireObjectiveEpisodicConfig } from '../types.js';
 
 export interface ObjectiveListParams {
@@ -110,13 +110,8 @@ export interface ObjectiveCreateParams {
    *  and are consulted first. Entries pinned via memory_entry_id behave
    *  as single-entry layers at their position.
    * 
-   *  System-managed layers (e.g., episodic) cannot be referenced here;
-   *  they attach themselves automatically based on the episodic key.
-   * 
-   *  Size cap: the TOTAL effective cascade (this field + the variation's
-   *  memory layer assignments) must not exceed 10 entries. A request
-   *  that would produce a larger cascade is rejected with
-   *  InvalidArgument.
+   *  Layers whose scope matches the objective attach themselves and need
+   *  no reference here.
    */
   memoryCascade?: Array<MemoryReference>;
   /**
@@ -168,6 +163,17 @@ export interface ObjectiveCreateParams {
    *  still applies. Requires the same scope as creating objectives.
    */
   systemPrompt?: string;
+  /**
+   * Whether the sub-agents this objective starts receive its
+   *  pinned_parameters and system_prompt_data. Unset means none do.
+   * 
+   *  A sub-agent that receives them gets a copy of pinned_parameters, and
+   *  system_prompt_data merged over the data the model chose for it: where
+   *  both set the same top-level key, this objective's value is used. The
+   *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+   *  first_user_message_data is never passed on.
+   */
+  subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance2;
 }
 
 export interface ObjectiveRetrieveParams {
@@ -370,6 +376,28 @@ export interface ObjectiveRemoveQueuedActionParams {
    * The ID of the queued action to remove.
    */
   queuedActionId: string;
+  /**
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+}
+
+export interface ObjectiveListSkillsParams {
+  /**
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+  /**
+   * Maximum number of results to return
+   */
+  limit?: number;
+  /**
+   * Pagination cursor from previous response
+   */
+  cursor?: string;
+}
+
+export interface ObjectiveRetrieveSkillParams {
   /**
    * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
    */
@@ -613,6 +641,17 @@ export interface ObjectiveCreateAndStreamParams {
    */
   systemPrompt?: string;
   /**
+   * Whether the sub-agents this objective starts receive its
+   *  pinned_parameters and system_prompt_data. Unset means none do.
+   * 
+   *  A sub-agent that receives them gets a copy of pinned_parameters, and
+   *  system_prompt_data merged over the data the model chose for it: where
+   *  both set the same top-level key, this objective's value is used. The
+   *  merged data must still satisfy the sub-agent's system_prompt_data_schema.
+   *  first_user_message_data is never passed on.
+   */
+  subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance2;
+  /**
    * Also stream transient assistantMessageDelta and reasoningDelta events:
    *  text fragments as the model generates them, ahead of the durable
    *  assistantMessage and reasoning events. Off by default. Applies only to
@@ -655,7 +694,7 @@ export class Objectives {
     return this._client.requestAPI<Objective>(() => {
       const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
       if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt } };
+      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance } };
     }, options);
   }
 
@@ -870,6 +909,41 @@ export class Objectives {
   }
 
   /**
+   * List objective skills
+   * 
+   * @example
+   * ```ts
+   * const page = await client.objectives.listSkills('objective_123');
+   * for await (const item of page) {
+   *   // auto-fetches every page
+   * }
+   * ```
+   */
+  async listSkills(objectiveId: string, params?: ObjectiveListSkillsParams, options?: RequestOptions): Promise<Page<ObjectiveSkill>> {
+    const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+    if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+    const _base = snapshotParams(params);
+    const response = await this._client.request<ListObjectiveSkillsResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/skills`, query: { limit: params?.limit, cursor: params?.cursor } }, options);
+    return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listSkills(objectiveId, { ..._base, cursor: cursor }, options));
+  }
+
+  /**
+   * Get an objective skill
+   * 
+   * @example
+   * ```ts
+   * const objectiveSkillDetail = await client.objectives.retrieveSkill('objective_123', 'skill_123');
+   * ```
+   */
+  retrieveSkill(objectiveId: string, skillId: string, params?: ObjectiveRetrieveSkillParams, options?: RequestOptions): APIPromise<ObjectiveSkillDetail> {
+    return this._client.requestAPI<ObjectiveSkillDetail>(() => {
+      const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+      if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+      return { method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/skills/${pathSegment('skillId', skillId)}` };
+    }, options);
+  }
+
+  /**
    * List objective tool calls
    * 
    * @example
@@ -1049,7 +1123,7 @@ export class Objectives {
   async createAndStream(params: ObjectiveCreateAndStreamParams, options?: RequestOptions): Promise<Stream<CreateAndStreamObjectiveResponse>> {
     const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-    const _spec: RequestSpec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, includeDeltas: params.includeDeltas }, stream: true };
+    const _spec: RequestSpec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance, includeDeltas: params.includeDeltas }, stream: true };
     const response = await this._client.rawRequest(_spec, options);
     return new Stream<CreateAndStreamObjectiveResponse>(response, options?.signal, options?.lastEventId, ['ping', 'open'], options?.reconnect === false ? undefined : (lastEventId, signal) => this._client.rawRequest(_spec, { ...options, lastEventId, signal }));
   }

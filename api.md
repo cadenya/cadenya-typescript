@@ -326,6 +326,34 @@ Resume a schedule
 client.agents.schedules.resume(agentId: string, id: string, params?: AgentScheduleResumeParams, options?: RequestOptions): APIPromise<AgentSchedule>
 ```
 
+## agents.skills
+
+List skills
+
+```ts
+client.agents.skills.list(agentId: string, params?: AgentSkillListParams, options?: RequestOptions): Promise<Page<AgentSkill>>
+```
+Create a new skill
+
+```ts
+client.agents.skills.create(agentId: string, params: AgentSkillCreateParams, options?: RequestOptions): APIPromise<AgentSkillDetail>
+```
+Get a skill by ID
+
+```ts
+client.agents.skills.retrieve(agentId: string, id: string, params?: AgentSkillRetrieveParams, options?: RequestOptions): APIPromise<AgentSkillDetail>
+```
+Delete a skill
+
+```ts
+client.agents.skills.delete(agentId: string, id: string, params?: AgentSkillDeleteParams, options?: RequestOptions): APIPromise<void>
+```
+Update a skill
+
+```ts
+client.agents.skills.update(agentId: string, id: string, params?: AgentSkillUpdateParams, options?: RequestOptions): APIPromise<AgentSkillDetail>
+```
+
 ## agents.variations
 
 List variations
@@ -358,25 +386,25 @@ Add an assignment to a variation
 ```ts
 client.agents.variations.addAssignment(agentId: string, variationId: string, params: AgentVariationAddAssignmentParams, options?: RequestOptions): APIPromise<AgentVariation>
 ```
-Attach a memory layer to a variation
+Assign a skill to a variation
 
 ```ts
-client.agents.variations.addMemoryLayer(agentId: string, variationId: string, params: AgentVariationAddMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>
+client.agents.variations.addSkill(agentId: string, variationId: string, params: AgentVariationAddSkillParams, options?: RequestOptions): APIPromise<AgentVariation>
 ```
 Remove an assignment from a variation
 
 ```ts
 client.agents.variations.removeAssignment(agentId: string, variationId: string, params: AgentVariationRemoveAssignmentParams, options?: RequestOptions): APIPromise<AgentVariation>
 ```
-Remove a memory layer assignment from a variation
+Remove a skill assignment from a variation
 
 ```ts
-client.agents.variations.removeMemoryLayer(agentId: string, variationId: string, params: AgentVariationRemoveMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>
+client.agents.variations.removeSkill(agentId: string, variationId: string, params: AgentVariationRemoveSkillParams, options?: RequestOptions): APIPromise<AgentVariation>
 ```
-Update a variation's memory layer assignment
+Update a variation's skill assignment
 
 ```ts
-client.agents.variations.updateMemoryLayer(agentId: string, variationId: string, params: AgentVariationUpdateMemoryLayerParams, options?: RequestOptions): APIPromise<AgentVariation>
+client.agents.variations.updateSkill(agentId: string, variationId: string, params: AgentVariationUpdateSkillParams, options?: RequestOptions): APIPromise<AgentVariation>
 ```
 
 ## aiProviderKeys
@@ -572,6 +600,16 @@ Remove a queued action
 
 ```ts
 client.objectives.removeQueuedAction(objectiveId: string, params: ObjectiveRemoveQueuedActionParams, options?: RequestOptions): APIPromise<ObjectiveQueuedAction>
+```
+List objective skills
+
+```ts
+client.objectives.listSkills(objectiveId: string, params?: ObjectiveListSkillsParams, options?: RequestOptions): Promise<Page<ObjectiveSkill>>
+```
+Get an objective skill
+
+```ts
+client.objectives.retrieveSkill(objectiveId: string, skillId: string, params?: ObjectiveRetrieveSkillParams, options?: RequestOptions): APIPromise<ObjectiveSkillDetail>
 ```
 List objective tool calls
 
@@ -776,6 +814,26 @@ client.toolSets.secrets.update(toolSetId: string, id: string, params?: ToolSetSe
 
 ## toolSets.tools
 
+List a tool set's skills
+
+```ts
+client.toolSets.tools.listSetSkills(params: ToolListSetSkillsParams, options?: RequestOptions): Promise<Page<ToolSetSkill>>
+```
+Get a tool set's skill
+
+```ts
+client.toolSets.tools.retrieveSetSkill(id: string, params: ToolRetrieveSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill>
+```
+Omit a tool set's skill
+
+```ts
+client.toolSets.tools.omitSetSkill(id: string, params: ToolOmitSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill>
+```
+Restore a tool set's skill
+
+```ts
+client.toolSets.tools.restoreSetSkill(id: string, params: ToolRestoreSetSkillParams, options?: RequestOptions): APIPromise<ToolSetSkill>
+```
 List tools
 
 ```ts

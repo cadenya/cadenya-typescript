@@ -108,19 +108,19 @@ export class AgentVariations {
         }, options);
     }
     /**
-     * Attach a memory layer to a variation
+     * Assign a skill to a variation
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.addMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample' });
+     * const agentVariation = await client.agents.variations.addSkill('agent_123', 'variation_123', { skillId: 'sample' });
      * ```
      */
-    addMemoryLayer(agentId, variationId, params, options) {
+    addSkill(agentId, variationId, params, options) {
         return this._client.requestAPI(() => {
             const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
             if (workspaceId === undefined)
                 throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:addMemoryLayer`, body: { memoryLayerId: params.memoryLayerId, position: params.position } };
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:addSkill`, body: { skillId: params.skillId, execution: params.execution } };
         }, options);
     }
     /**
@@ -141,35 +141,35 @@ export class AgentVariations {
         }, options);
     }
     /**
-     * Remove a memory layer assignment from a variation
+     * Remove a skill assignment from a variation
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.removeMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample' });
+     * const agentVariation = await client.agents.variations.removeSkill('agent_123', 'variation_123', { skillId: 'sample' });
      * ```
      */
-    removeMemoryLayer(agentId, variationId, params, options) {
+    removeSkill(agentId, variationId, params, options) {
         return this._client.requestAPI(() => {
             const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
             if (workspaceId === undefined)
                 throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:removeMemoryLayer`, body: { memoryLayerId: params.memoryLayerId } };
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:removeSkill`, body: { skillId: params.skillId } };
         }, options);
     }
     /**
-     * Update a variation's memory layer assignment
+     * Update a variation's skill assignment
      *
      * @example
      * ```ts
-     * const agentVariation = await client.agents.variations.updateMemoryLayer('agent_123', 'variation_123', { memoryLayerId: 'sample', position: 1 });
+     * const agentVariation = await client.agents.variations.updateSkill('agent_123', 'variation_123', { skillId: 'sample', execution: 'SKILL_EXECUTION_INLINE' });
      * ```
      */
-    updateMemoryLayer(agentId, variationId, params, options) {
+    updateSkill(agentId, variationId, params, options) {
         return this._client.requestAPI(() => {
             const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
             if (workspaceId === undefined)
                 throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:updateMemoryLayer`, body: { memoryLayerId: params.memoryLayerId, position: params.position } };
+            return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/variations/${pathSegment('variationId', variationId)}:updateSkill`, body: { skillId: params.skillId, execution: params.execution } };
         }, options);
     }
 }

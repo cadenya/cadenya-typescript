@@ -12,6 +12,7 @@
   "src/resources/accounts.ts",
   "src/resources/agent-pools.ts",
   "src/resources/agent-schedules.ts",
+  "src/resources/agent-skills.ts",
   "src/resources/agent-variations.ts",
   "src/resources/agents.ts",
   "src/resources/ai-provider-keys.ts",
