@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/cadenya/cadenya-typescript/compare/v1.11.0...v1.12.0) (2026-12-11)
+
+
+### Features
+
+* agent skills, tool set skills, and memory scoped by agent, tenant and subject ([#194](https://github.com/cadenya/cadenya-typescript/issues/194)) ([ef84de1](https://github.com/cadenya/cadenya-typescript/commit/ef84de119796f053c57501a506a75c3200086788))
+
 ## [1.11.0](https://github.com/cadenya/cadenya-typescript/compare/v1.10.0...v1.11.0) (2026-12-07)
 
 
