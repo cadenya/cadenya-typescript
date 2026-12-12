@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/cadenya/cadenya-typescript/compare/v1.12.0...v1.13.0) (2026-12-12)
+
+
+### Features
+
+* revisions: history, restore and proposed changes ([#196](https://github.com/cadenya/cadenya-typescript/issues/196)) ([0bbde3e](https://github.com/cadenya/cadenya-typescript/commit/0bbde3ee1cf26b54f275329e3406d4d51199ac29))
+
 ## [1.12.0](https://github.com/cadenya/cadenya-typescript/compare/v1.11.0...v1.12.0) (2026-12-11)
 
 
