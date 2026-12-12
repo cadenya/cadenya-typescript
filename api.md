@@ -667,6 +667,39 @@ Create an objective and stream its events
 client.objectives.createAndStream(params: ObjectiveCreateAndStreamParams, options?: RequestOptions): Promise<Stream<CreateAndStreamObjectiveResponse>>
 ```
 
+## revisions
+
+List revisions
+
+```ts
+client.revisions.list(params?: RevisionListParams, options?: RequestOptions): Promise<Page<Revision>>
+```
+Propose a change
+
+```ts
+client.revisions.create(params: RevisionCreateParams, options?: RequestOptions): APIPromise<RevisionDetail>
+```
+Get a revision by ID
+
+```ts
+client.revisions.retrieve(id: string, params?: RevisionRetrieveParams, options?: RequestOptions): APIPromise<RevisionDetail>
+```
+Approve a proposed revision
+
+```ts
+client.revisions.approve(id: string, params?: RevisionApproveParams, options?: RequestOptions): APIPromise<RevisionDetail>
+```
+Reject a proposed revision
+
+```ts
+client.revisions.reject(id: string, params?: RevisionRejectParams, options?: RequestOptions): APIPromise<Revision>
+```
+Restore a revision
+
+```ts
+client.revisions.restore(id: string, params?: RevisionRestoreParams, options?: RequestOptions): APIPromise<RevisionDetail>
+```
+
 ## toolSearch
 
 Search for tools or tool sets

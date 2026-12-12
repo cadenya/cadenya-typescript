@@ -26,6 +26,7 @@ export * from './resources/models.js';
 export * from './resources/memory-layers.js';
 export * from './resources/memory-entries.js';
 export * from './resources/objectives.js';
+export * from './resources/revisions.js';
 export * from './resources/tool-search.js';
 export * from './resources/tenants.js';
 export * from './resources/tool-sets.js';

@@ -419,6 +419,9 @@ export type AgentPoolState = 'AGENT_POOL_STATE_UNSPECIFIED' | 'AGENT_POOL_STATE_
 export interface AgentPool {
     metadata: ResourceMetadata;
     spec: AgentPoolSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info?: AgentPoolInfo;
     /**
      * Output only. Pools are created INACTIVE. Use :activate, :deactivate,
@@ -510,6 +513,9 @@ export type AgentScheduleState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_P
 export interface AgentSchedule {
     metadata: ResourceMetadata;
     spec: AgentScheduleSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: AgentScheduleInfo;
     /**
      * The current lifecycle state of the schedule. Output only. Schedules are
@@ -622,6 +628,9 @@ export interface AgentSkill {
      */
     metadata: ResourceMetadata;
     spec: AgentSkillSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: AgentSkillInfo;
 }
 /**
@@ -630,6 +639,9 @@ export interface AgentSkill {
 export interface AgentSkillDetail {
     metadata: ResourceMetadata;
     spec: AgentSkillSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: AgentSkillInfo;
     /**
      * The skill's body, as Markdown.
@@ -1050,6 +1062,21 @@ export interface AgentVariationSpec_ProgressiveDiscovery {
      *  than searching.
      */
     hints?: Array<string>;
+}
+export interface ApproveRevisionRequest {
+    /**
+     * Workspace ID.
+     */
+    workspaceId?: string;
+    /**
+     * ID of the proposed revision to approve.
+     */
+    id?: string;
+    /**
+     * Check whether the approval would succeed without changing anything. The
+     *  response describes the revision that would be recorded; it is not stored.
+     */
+    validateOnly?: boolean;
 }
 export interface ApproveToolCallRequest {
     workspaceId?: string;
@@ -2056,6 +2083,32 @@ export interface CreateResourceMetadata {
      */
     labels?: Record<string, string>;
 }
+export interface CreateRevisionRequest {
+    /**
+     * Workspace ID.
+     */
+    workspaceId?: string;
+    /**
+     * ID of the resource the change is proposed for.
+     */
+    resourceId: string;
+    /**
+     * ID of the resource's parent, for a nested resource: the agent of an
+     *  agent variation or skill, the tool set of a tool, the memory layer of an
+     *  entry.
+     */
+    parentId?: string;
+    /**
+     * What the proposal changes and why, for whoever decides on it.
+     */
+    description?: string;
+    /**
+     * The resource as the author wants it to be. The member that is set names
+     *  the kind of resource. Its name, external ID, labels and spec are what an
+     *  approval writes; its ID, timestamps and lifecycle state are ignored.
+     */
+    snapshot: RevisionSnapshot;
+}
 export interface CreateToolRequest {
     /**
      * Workspace ID.
@@ -2464,6 +2517,13 @@ export interface ListProfilesResponse {
     items: Array<Profile>;
     pagination?: Page;
 }
+export interface ListRevisionsResponse {
+    /**
+     * Revisions without their snapshots.
+     */
+    items: Array<Revision>;
+    pagination?: Page;
+}
 /**
  * List tenant subjects response.
  */
@@ -2591,6 +2651,9 @@ export interface MCP_Annotations {
 export interface MemoryEntry {
     metadata: ResourceMetadata;
     spec: MemoryEntrySpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: MemoryEntryInfo;
 }
 /**
@@ -2607,6 +2670,9 @@ export type MemoryEntryCreateSpec = MemoryEntryCreateSpec_Content | MemoryEntryC
 export interface MemoryEntryDetail {
     metadata: ResourceMetadata;
     spec: MemoryEntrySpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: MemoryEntryInfo;
     /**
      * The resolved body of the entry. For entries created or updated via an
@@ -2675,6 +2741,9 @@ export interface MemoryEntryUpdateSpec {
 export interface MemoryLayer {
     metadata: ResourceMetadata;
     spec: MemoryLayerSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: MemoryLayerInfo;
 }
 export interface MemoryLayerInfo {
@@ -4004,6 +4073,16 @@ export interface ReasoningDelta {
      */
     offset: number;
 }
+export interface RejectRevisionRequest {
+    /**
+     * Workspace ID.
+     */
+    workspaceId?: string;
+    /**
+     * ID of the proposed revision to reject.
+     */
+    id?: string;
+}
 export interface RemoveAPIKeyWorkspaceRequest {
     /**
      * The API key to remove the workspace from. Accepts the canonical `apikey_…` form or the `external_id:<value>` form.
@@ -4110,6 +4189,12 @@ export interface ResourceMetadata {
      * Timestamp when this resource was last updated
      */
     updatedAt?: string;
+    /**
+     * Number of this version of the resource. Starts at 1 and increases by one
+     *  each time the resource's metadata, spec or state changes. Unset on
+     *  resource types that do not keep a revision history.
+     */
+    revision?: string;
 }
 /**
  * The responder's choice.
@@ -4135,6 +4220,21 @@ export interface RespondToObjectiveElicitationRequest {
      *  other action.
      */
     content?: Record<string, unknown>;
+}
+export interface RestoreRevisionRequest {
+    /**
+     * Workspace ID.
+     */
+    workspaceId?: string;
+    /**
+     * ID of the revision to restore.
+     */
+    id?: string;
+    /**
+     * Check whether the restore would succeed without changing anything. The
+     *  response describes the revision that would be recorded; it is not stored.
+     */
+    validateOnly?: boolean;
 }
 /**
  * Restore tool request
@@ -4195,6 +4295,128 @@ export interface RevealAPIKeyRequest {
      */
     id?: string;
 }
+export type RevisionState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+/**
+ * One entry in a resource's history, without the resource itself.
+ */
+export interface Revision {
+    metadata: OperationMetadata;
+    info: RevisionInfo;
+    state: RevisionState;
+}
+export type RevisionDetailState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+/**
+ * One entry in a resource's history, with the resource as it stood.
+ */
+export interface RevisionDetail {
+    metadata: OperationMetadata;
+    info: RevisionInfo;
+    state: RevisionDetailState;
+    snapshot: RevisionSnapshot;
+    /**
+     * The resource as it stood before this revision, when the request asked
+     *  for it with include_base: the revision numbered one lower, or for a
+     *  proposal the revision it was drafted against. Unset on a first revision
+     *  and when that earlier revision no longer exists, so everything the
+     *  snapshot holds reads as added.
+     */
+    baseSnapshot?: RevisionSnapshot;
+}
+export type RevisionInfoAction = 'REVISION_ACTION_UNSPECIFIED' | 'REVISION_ACTION_CREATE' | 'REVISION_ACTION_UPDATE' | 'REVISION_ACTION_DELETE' | 'REVISION_ACTION_STATE_CHANGE' | 'REVISION_ACTION_RESTORE' | 'REVISION_ACTION_APPROVE' | 'REVISION_ACTION_BASELINE';
+/**
+ * How much of this revision a restore writes back. The lifecycle state is
+ *  never restored.
+ */
+export type RevisionInfoRestoreScope = 'REVISION_RESTORE_SCOPE_UNSPECIFIED' | 'REVISION_RESTORE_SCOPE_NONE' | 'REVISION_RESTORE_SCOPE_METADATA' | 'REVISION_RESTORE_SCOPE_FULL';
+/**
+ * What a revision changed, on which resource, and who made it.
+ */
+export interface RevisionInfo {
+    /**
+     * The kind of resource, such as "agent" or "agent_variation".
+     */
+    resourceType: string;
+    /**
+     * ID of the resource this revision belongs to.
+     */
+    resourceId: string;
+    /**
+     * ID of the resource's parent, for a nested resource: the agent of an
+     *  agent variation.
+     */
+    parentId?: string;
+    /**
+     * The resource's revision number. Set on applied revisions.
+     */
+    revision?: string;
+    action: RevisionInfoAction;
+    /**
+     * Who made the change.
+     */
+    profile?: Profile;
+    /**
+     * The API key the change was made with, when it was made with one.
+     */
+    apiKeyId?: string;
+    /**
+     * The objective whose agent made the change, when one did.
+     */
+    objectiveId?: string;
+    /**
+     * The fields that differ from the revision before, as JSON paths such as
+     *  "spec.systemPromptTemplate". Empty for a create or a delete.
+     */
+    changedPaths: Array<string>;
+    /**
+     * The revision a restore restored, or the proposal an approval applied.
+     */
+    sourceRevisionId?: string;
+    /**
+     * Size of the stored snapshot in bytes.
+     */
+    sizeBytes: string;
+    /**
+     * The resource's revision number when a proposal was drafted. Set on
+     *  proposals, and kept once they are approved or rejected.
+     */
+    baseRevision?: string;
+    /**
+     * The author's note on a proposal: what it changes and why.
+     */
+    description?: string;
+    /**
+     * Who approved or rejected a proposal.
+     */
+    decidedBy?: Profile;
+    /**
+     * When a proposal was approved or rejected.
+     */
+    decidedAt?: string;
+    /**
+     * True for an open proposal whose resource has changed since it was
+     *  drafted, or has been deleted. A stale proposal cannot be approved.
+     */
+    stale?: boolean;
+    /**
+     * How much of this revision a restore writes back. The lifecycle state is
+     *  never restored.
+     */
+    restoreScope: RevisionInfoRestoreScope;
+    /**
+     * The top-level resource this one lives under, such as the agent of a
+     *  variation or of a memory entry. A top-level resource owns itself.
+     */
+    ownerId?: string;
+    /**
+     * The resource's name when the revision was made.
+     */
+    resourceName?: string;
+}
+/**
+ * The resource as it stood at a revision. Exactly one member is set, and
+ *  `type` names it.
+ */
+export type RevisionSnapshot = RevisionSnapshot_Agent | RevisionSnapshot_AgentVariation | RevisionSnapshot_AgentSkill | RevisionSnapshot_MemoryLayer | RevisionSnapshot_MemoryEntry | RevisionSnapshot_ToolSet | RevisionSnapshot_Tool | RevisionSnapshot_ToolSetSkill | RevisionSnapshot_ToolSetSecret | RevisionSnapshot_WorkspaceSecret | RevisionSnapshot_AiProviderKey | RevisionSnapshot_Widget | RevisionSnapshot_AgentPool | RevisionSnapshot_AgentSchedule | RevisionSnapshot_Model;
 /**
  * Revoke widget session request.
  */
@@ -4748,6 +4970,9 @@ export type ToolState = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED
 export interface Tool {
     metadata: ResourceMetadata;
     spec: ToolSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info?: ToolInfo;
     /**
      * The current lifecycle state of the tool. Output only. Use the :omit and
@@ -5511,6 +5736,10 @@ export interface ToolSetSecretInfo {
     createdBy?: Profile;
 }
 export interface ToolSetSecretSpec {
+    /**
+     * The secret value. Required on create. It is write-only: no read returns
+     *  it, and a revision snapshot never holds it.
+     */
     value?: string;
 }
 /**
@@ -5530,6 +5759,9 @@ export interface ToolSetSkill {
      */
     metadata: ResourceMetadata;
     spec: ToolSetSkillSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info: ToolSetSkillInfo;
     /**
      * Output only. Use the :omit and :restore actions to change it; a tool set
@@ -6476,6 +6708,9 @@ export type WidgetState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED
 export interface Widget {
     metadata: ResourceMetadata;
     spec: WidgetSpec;
+    /**
+     * Details the server derives. Output only.
+     */
     info?: WidgetInfo;
     /**
      * The current lifecycle state of the widget. Output only. Widgets are
@@ -6790,6 +7025,10 @@ export interface WorkspaceSecretInfo {
     createdBy?: Profile;
 }
 export interface WorkspaceSecretSpec {
+    /**
+     * The secret value. Required on create. It is write-only: no read returns
+     *  it, and a revision snapshot never holds it.
+     */
     value?: string;
 }
 export interface WorkspaceSpec {
@@ -7567,6 +7806,66 @@ export interface CreateAndStreamObjectiveResponse_Event {
      */
     event: ObjectiveEvent;
 }
+export interface RevisionSnapshot_Agent {
+    type: 'agent';
+    agent: Agent;
+}
+export interface RevisionSnapshot_AgentVariation {
+    type: 'agentVariation';
+    agentVariation: AgentVariation;
+}
+export interface RevisionSnapshot_AgentSkill {
+    type: 'agentSkill';
+    agentSkill: AgentSkillDetail;
+}
+export interface RevisionSnapshot_MemoryLayer {
+    type: 'memoryLayer';
+    memoryLayer: MemoryLayer;
+}
+export interface RevisionSnapshot_MemoryEntry {
+    type: 'memoryEntry';
+    memoryEntry: MemoryEntryDetail;
+}
+export interface RevisionSnapshot_ToolSet {
+    type: 'toolSet';
+    toolSet: ToolSet;
+}
+export interface RevisionSnapshot_Tool {
+    type: 'tool';
+    tool: Tool;
+}
+export interface RevisionSnapshot_ToolSetSkill {
+    type: 'toolSetSkill';
+    toolSetSkill: ToolSetSkill;
+}
+export interface RevisionSnapshot_ToolSetSecret {
+    type: 'toolSetSecret';
+    toolSetSecret: ToolSetSecret;
+}
+export interface RevisionSnapshot_WorkspaceSecret {
+    type: 'workspaceSecret';
+    workspaceSecret: WorkspaceSecret;
+}
+export interface RevisionSnapshot_AiProviderKey {
+    type: 'aiProviderKey';
+    aiProviderKey: AIProviderKey;
+}
+export interface RevisionSnapshot_Widget {
+    type: 'widget';
+    widget: Widget;
+}
+export interface RevisionSnapshot_AgentPool {
+    type: 'agentPool';
+    agentPool: AgentPool;
+}
+export interface RevisionSnapshot_AgentSchedule {
+    type: 'agentSchedule';
+    agentSchedule: AgentSchedule;
+}
+export interface RevisionSnapshot_Model {
+    type: 'model';
+    model: Model;
+}
 /**
  * TOKEN_EXPIRED identifies access-token expiry beyond the 60-second clock-skew tolerance. That token cannot renew; use already-installed newer credentials or require explicit app reauthentication. SESSION_* reasons are terminal. Never infer renewability from HTTP status alone.
  */
@@ -7629,10 +7928,18 @@ export type ObjectiveServiceListObjectiveToolCallsExecutionStatus = 'TOOL_CALL_E
  *  first_user_message_data is never passed on.
  */
 export type CreateAndStreamObjectiveRequestSubAgentInheritance2 = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
+export type RevisionServiceListRevisionsAction = 'REVISION_ACTION_UNSPECIFIED' | 'REVISION_ACTION_CREATE' | 'REVISION_ACTION_UPDATE' | 'REVISION_ACTION_DELETE' | 'REVISION_ACTION_STATE_CHANGE' | 'REVISION_ACTION_RESTORE' | 'REVISION_ACTION_APPROVE' | 'REVISION_ACTION_BASELINE';
+export type RevisionServiceListRevisionsState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
 export type ToolServiceListToolSetsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED';
 export type ToolServiceListToolSetSkillsStates = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
 export type ToolServiceListToolsStates = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
 export type WidgetSessionServiceListWidgetSessionsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_EXPIRED' | 'STATE_REVOKED' | 'STATE_EXHAUSTED';
+export interface AIProviderKeyParam {
+    metadata: ResourceMetadataParam;
+    spec: AIProviderKeySpec;
+}
+export interface AIProviderKeyInfoParam {
+}
 export interface APIKeySpecParam {
     /**
      * Free-form description of what this API key is used for.
@@ -7680,7 +7987,84 @@ export interface APIKeySpecParam {
      */
     workspaceAssignments: Array<APIKeyWorkspaceAssignment>;
 }
+export interface AccountResourceMetadataParam {
+    /**
+     * Human-readable name for the resource (e.g., "Customer Support Agent", "Email Tool")
+     *  Required for resources that users interact with directly
+     */
+    name: string;
+    /**
+     * External ID for the resource (e.g., a workflow ID from an external system)
+     */
+    externalId: string;
+    /**
+     * Key-value pairs for categorization and filtering. Values are 0-63
+     *  alphanumeric characters with "-", "_", or "." allowed between; keys
+     *  follow the same shape and additionally accept an optional DNS-subdomain
+     *  prefix (e.g. "cadenya.com/") of at most 253 characters.
+     *  Examples: {"environment": "production", "team": "platform", "version": "v2"}
+     */
+    labels: Record<string, string>;
+}
 export type AddAgentVariationAssignmentRequestParam = AddAgentVariationAssignmentRequest_ToolIdParam | AddAgentVariationAssignmentRequest_ToolSetIdParam | AddAgentVariationAssignmentRequest_SubAgentIdParam | AddAgentVariationAssignmentRequest_AgentPoolIdParam;
+export interface AgentParam {
+    /**
+     * Resource metadata
+     */
+    metadata: ResourceMetadataParam;
+    /**
+     * Agent specification
+     */
+    spec: AgentSpec;
+}
+export interface AgentInfoParam {
+    createdBy?: ProfileParam;
+}
+export interface AgentPoolParam {
+    metadata: ResourceMetadataParam;
+    spec: AgentPoolSpec;
+}
+export interface AgentPoolInfoParam {
+    createdBy: ProfileParam;
+}
+export interface AgentScheduleParam {
+    metadata: ResourceMetadataParam;
+    spec: AgentScheduleSpec;
+}
+export interface AgentScheduleInfoParam {
+    createdBy?: ProfileParam;
+}
+export interface AgentSkillDetailParam {
+    metadata: ResourceMetadataParam;
+    spec: AgentSkillSpec;
+}
+export interface AgentSkillInfoParam {
+    createdBy?: ProfileParam;
+}
+export interface AgentVariationParam {
+    /**
+     * Resource metadata
+     */
+    metadata: ResourceMetadataParam;
+    /**
+     * Variation specification
+     */
+    spec: AgentVariationSpec;
+}
+export interface AgentVariationInfoParam {
+    createdBy?: ProfileParam;
+    /**
+     * Thompson Sampling score: posterior mean of Beta(ts_alpha, ts_beta).
+     *  Range [0, 1] where 0.5 = neutral, >0.5 = positive, <0.5 = negative.
+     */
+    score: number;
+    /**
+     * Total number of objective feedbacks received for this variation
+     */
+    feedbackCount: number;
+}
+export interface BareMetadataParam {
+}
 export interface Config_OpenAPIParam {
     path?: string;
     method?: string;
@@ -7688,6 +8072,26 @@ export interface Config_OpenAPIParam {
 export interface CreateAgentVariationRequestParam {
     metadata: CreateResourceMetadata;
     spec: AgentVariationSpec;
+}
+export interface MemoryEntryDetailParam {
+    metadata: ResourceMetadataParam;
+    spec: MemoryEntrySpec;
+    /**
+     * The resolved body of the entry. For entries created or updated via an
+     *  upload_id, this is the ingested content, not the original upload handle.
+     *  May be empty; an entry with only a key and description is valid.
+     */
+    content: string;
+}
+export interface MemoryEntryInfoParam {
+    createdBy?: ProfileParam;
+}
+export interface MemoryLayerParam {
+    metadata: ResourceMetadataParam;
+    spec: MemoryLayerSpecParam;
+}
+export interface MemoryLayerInfoParam {
+    createdBy?: ProfileParam;
 }
 export interface MemoryLayerSpecParam {
     /**
@@ -7710,6 +8114,18 @@ export interface MemoryLayerSpecParam {
      */
     episodicKey: string;
 }
+export interface ModelParam {
+    /**
+     * Resource metadata
+     */
+    metadata: ResourceMetadataParam;
+    /**
+     * Model specification
+     */
+    spec: ModelSpec;
+}
+export interface ModelInfoParam {
+}
 export interface ObjectiveEpisodicConfigParam {
     /**
      * The caller-supplied episodic key. Objectives created with the same key
@@ -7719,7 +8135,73 @@ export interface ObjectiveEpisodicConfigParam {
      */
     key: string;
 }
+export interface ProfileParam {
+    metadata: AccountResourceMetadataParam;
+    spec: ProfileSpec;
+}
 export type RemoveAgentVariationAssignmentRequestParam = RemoveAgentVariationAssignmentRequest_ToolIdParam | RemoveAgentVariationAssignmentRequest_ToolSetIdParam | RemoveAgentVariationAssignmentRequest_SubAgentIdParam | RemoveAgentVariationAssignmentRequest_AgentPoolIdParam;
+export interface ResourceMetadataParam {
+    /**
+     * Human-readable name for the resource (e.g., "Customer Support Agent", "Email Tool")
+     *  Required for resources that users interact with directly
+     */
+    name: string;
+    /**
+     * External ID for the resource (e.g., a workflow ID from an external system)
+     */
+    externalId: string;
+    /**
+     * Key-value pairs for categorization and filtering. Values are 0-63
+     *  alphanumeric characters with "-", "_", or "." allowed between; keys
+     *  follow the same shape and additionally accept an optional DNS-subdomain
+     *  prefix (e.g. "cadenya.com/") of at most 253 characters.
+     *  Examples: {"environment": "production", "team": "platform", "version": "v2"}
+     */
+    labels: Record<string, string>;
+}
+export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam;
+export interface SkillResourceParam {
+}
+export interface SubjectReferenceParam {
+}
+export interface TenantReferenceParam {
+}
+export interface ToolParam {
+    metadata: ResourceMetadataParam;
+    spec: ToolSpecParam;
+}
+export interface ToolInfoParam {
+    toolSet?: ResourceMetadataParam;
+    createdBy?: ProfileParam;
+}
+export interface ToolSetParam {
+    metadata: ResourceMetadataParam;
+    spec: ToolSetSpec;
+}
+export interface ToolSetInfoParam {
+    createdBy?: ProfileParam;
+    availableTools: number;
+    omittedTools: number;
+}
+export interface ToolSetSecretParam {
+    metadata: ResourceMetadataParam;
+    spec: ToolSetSecretSpec;
+}
+export interface ToolSetSecretInfoParam {
+    createdBy?: ProfileParam;
+}
+export interface ToolSetSkillParam {
+    /**
+     * metadata.name is the skill's name on its server.
+     */
+    metadata: ResourceMetadataParam;
+    spec: ToolSetSkillSpecParam;
+}
+export interface ToolSetSkillInfoParam {
+    toolSet: ResourceMetadataParam;
+}
+export interface ToolSetSkillSpecParam {
+}
 export interface ToolSpecParam {
     description: string;
     requiresApproval: boolean;
@@ -7754,6 +8236,13 @@ export interface ToolSpecParam {
     actions?: ToolActions;
 }
 export type ToolSpec_ConfigParam = ToolSpec_Config_Http | ToolSpec_Config_Mcp | ToolSpec_Config_OpenapiParam | ToolSpec_Config_Bare;
+export interface WidgetParam {
+    metadata: ResourceMetadataParam;
+    spec: WidgetSpec;
+}
+export interface WidgetInfoParam {
+    createdBy?: ProfileParam;
+}
 export interface WidgetSessionSpecParam {
     /**
      * Widget this session is minted against. Accepts the canonical `wgt_…` form
@@ -7799,6 +8288,13 @@ export interface WidgetSessionSpecParam {
      */
     subAgentInheritance?: WidgetSessionSpecSubAgentInheritance;
 }
+export interface WorkspaceSecretParam {
+    metadata: ResourceMetadataParam;
+    spec: WorkspaceSecretSpec;
+}
+export interface WorkspaceSecretInfoParam {
+    createdBy?: ProfileParam;
+}
 export interface ToolSpec_Config_OpenapiParam {
     type: 'openapi';
     openapi: Config_OpenAPIParam;
@@ -7841,18 +8337,117 @@ export interface RemoveAgentVariationAssignmentRequest_AgentPoolIdParam {
      */
     agentPoolId: string;
 }
+export interface RevisionSnapshot_AgentParam {
+    type: 'agent';
+    agent: AgentParam;
+}
+export interface RevisionSnapshot_AgentVariationParam {
+    type: 'agentVariation';
+    agentVariation: AgentVariationParam;
+}
+export interface RevisionSnapshot_AgentSkillParam {
+    type: 'agentSkill';
+    agentSkill: AgentSkillDetailParam;
+}
+export interface RevisionSnapshot_MemoryLayerParam {
+    type: 'memoryLayer';
+    memoryLayer: MemoryLayerParam;
+}
+export interface RevisionSnapshot_MemoryEntryParam {
+    type: 'memoryEntry';
+    memoryEntry: MemoryEntryDetailParam;
+}
+export interface RevisionSnapshot_ToolSetParam {
+    type: 'toolSet';
+    toolSet: ToolSetParam;
+}
+export interface RevisionSnapshot_ToolParam {
+    type: 'tool';
+    tool: ToolParam;
+}
+export interface RevisionSnapshot_ToolSetSkillParam {
+    type: 'toolSetSkill';
+    toolSetSkill: ToolSetSkillParam;
+}
+export interface RevisionSnapshot_ToolSetSecretParam {
+    type: 'toolSetSecret';
+    toolSetSecret: ToolSetSecretParam;
+}
+export interface RevisionSnapshot_WorkspaceSecretParam {
+    type: 'workspaceSecret';
+    workspaceSecret: WorkspaceSecretParam;
+}
+export interface RevisionSnapshot_AiProviderKeyParam {
+    type: 'aiProviderKey';
+    aiProviderKey: AIProviderKeyParam;
+}
+export interface RevisionSnapshot_WidgetParam {
+    type: 'widget';
+    widget: WidgetParam;
+}
+export interface RevisionSnapshot_AgentPoolParam {
+    type: 'agentPool';
+    agentPool: AgentPoolParam;
+}
+export interface RevisionSnapshot_AgentScheduleParam {
+    type: 'agentSchedule';
+    agentSchedule: AgentScheduleParam;
+}
+export interface RevisionSnapshot_ModelParam {
+    type: 'model';
+    model: ModelParam;
+}
 export declare function wireArray<T>(value: Array<T> | null | undefined, fn: (v: T) => unknown): unknown;
 export declare function wireMap<T>(value: Record<string, T> | null | undefined, fn: (v: T) => unknown): unknown;
+export declare function wireAIProviderKey(value: AIProviderKeyParam | null | undefined): unknown;
+export declare function wireAIProviderKeyInfo(value: AIProviderKeyInfoParam | null | undefined): unknown;
 export declare function wireAPIKeySpec(value: APIKeySpecParam | null | undefined): unknown;
+export declare function wireAccountResourceMetadata(value: AccountResourceMetadataParam | null | undefined): unknown;
 export declare function wireAddAgentVariationAssignmentRequest(value: AddAgentVariationAssignmentRequestParam | null | undefined): unknown;
+export declare function wireAgent(value: AgentParam | null | undefined): unknown;
+export declare function wireAgentInfo(value: AgentInfoParam | null | undefined): unknown;
+export declare function wireAgentPool(value: AgentPoolParam | null | undefined): unknown;
+export declare function wireAgentPoolInfo(value: AgentPoolInfoParam | null | undefined): unknown;
+export declare function wireAgentSchedule(value: AgentScheduleParam | null | undefined): unknown;
+export declare function wireAgentScheduleInfo(value: AgentScheduleInfoParam | null | undefined): unknown;
+export declare function wireAgentSkillDetail(value: AgentSkillDetailParam | null | undefined): unknown;
+export declare function wireAgentSkillInfo(value: AgentSkillInfoParam | null | undefined): unknown;
+export declare function wireAgentVariation(value: AgentVariationParam | null | undefined): unknown;
+export declare function wireAgentVariationInfo(value: AgentVariationInfoParam | null | undefined): unknown;
+export declare function wireBareMetadata(value: BareMetadataParam | null | undefined): unknown;
 export declare function wireConfig_OpenAPI(value: Config_OpenAPIParam | null | undefined): unknown;
 export declare function wireCreateAgentVariationRequest(value: CreateAgentVariationRequestParam | null | undefined): unknown;
+export declare function wireMemoryEntryDetail(value: MemoryEntryDetailParam | null | undefined): unknown;
+export declare function wireMemoryEntryInfo(value: MemoryEntryInfoParam | null | undefined): unknown;
+export declare function wireMemoryLayer(value: MemoryLayerParam | null | undefined): unknown;
+export declare function wireMemoryLayerInfo(value: MemoryLayerInfoParam | null | undefined): unknown;
 export declare function wireMemoryLayerSpec(value: MemoryLayerSpecParam | null | undefined): unknown;
+export declare function wireModel(value: ModelParam | null | undefined): unknown;
+export declare function wireModelInfo(value: ModelInfoParam | null | undefined): unknown;
 export declare function wireObjectiveEpisodicConfig(value: ObjectiveEpisodicConfigParam | null | undefined): unknown;
+export declare function wireProfile(value: ProfileParam | null | undefined): unknown;
 export declare function wireRemoveAgentVariationAssignmentRequest(value: RemoveAgentVariationAssignmentRequestParam | null | undefined): unknown;
+export declare function wireResourceMetadata(value: ResourceMetadataParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot(value: RevisionSnapshotParam | null | undefined): unknown;
+export declare function wireSkillResource(value: SkillResourceParam | null | undefined): unknown;
+export declare function wireSubjectReference(value: SubjectReferenceParam | null | undefined): unknown;
+export declare function wireTenantReference(value: TenantReferenceParam | null | undefined): unknown;
+export declare function wireTool(value: ToolParam | null | undefined): unknown;
+export declare function wireToolInfo(value: ToolInfoParam | null | undefined): unknown;
+export declare function wireToolSet(value: ToolSetParam | null | undefined): unknown;
+export declare function wireToolSetInfo(value: ToolSetInfoParam | null | undefined): unknown;
+export declare function wireToolSetSecret(value: ToolSetSecretParam | null | undefined): unknown;
+export declare function wireToolSetSecretInfo(value: ToolSetSecretInfoParam | null | undefined): unknown;
+export declare function wireToolSetSkill(value: ToolSetSkillParam | null | undefined): unknown;
+export declare function wireToolSetSkillInfo(value: ToolSetSkillInfoParam | null | undefined): unknown;
+export declare function wireToolSetSkillSpec(value: ToolSetSkillSpecParam | null | undefined): unknown;
 export declare function wireToolSpec(value: ToolSpecParam | null | undefined): unknown;
 export declare function wireToolSpec_Config(value: ToolSpec_ConfigParam | null | undefined): unknown;
+export declare function wireWidget(value: WidgetParam | null | undefined): unknown;
+export declare function wireWidgetInfo(value: WidgetInfoParam | null | undefined): unknown;
 export declare function wireWidgetSessionSpec(value: WidgetSessionSpecParam | null | undefined): unknown;
+export declare function wireWorkspaceSecret(value: WorkspaceSecretParam | null | undefined): unknown;
+export declare function wireWorkspaceSecretInfo(value: WorkspaceSecretInfoParam | null | undefined): unknown;
 export declare function wireToolSpec_Config_Openapi(value: ToolSpec_Config_OpenapiParam | null | undefined): unknown;
 export declare function wireAddAgentVariationAssignmentRequest_ToolId(value: AddAgentVariationAssignmentRequest_ToolIdParam | null | undefined): unknown;
 export declare function wireAddAgentVariationAssignmentRequest_ToolSetId(value: AddAgentVariationAssignmentRequest_ToolSetIdParam | null | undefined): unknown;
@@ -7862,4 +8457,19 @@ export declare function wireRemoveAgentVariationAssignmentRequest_ToolId(value: 
 export declare function wireRemoveAgentVariationAssignmentRequest_ToolSetId(value: RemoveAgentVariationAssignmentRequest_ToolSetIdParam | null | undefined): unknown;
 export declare function wireRemoveAgentVariationAssignmentRequest_SubAgentId(value: RemoveAgentVariationAssignmentRequest_SubAgentIdParam | null | undefined): unknown;
 export declare function wireRemoveAgentVariationAssignmentRequest_AgentPoolId(value: RemoveAgentVariationAssignmentRequest_AgentPoolIdParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_Agent(value: RevisionSnapshot_AgentParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AgentVariation(value: RevisionSnapshot_AgentVariationParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AgentSkill(value: RevisionSnapshot_AgentSkillParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_MemoryLayer(value: RevisionSnapshot_MemoryLayerParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_MemoryEntry(value: RevisionSnapshot_MemoryEntryParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_ToolSet(value: RevisionSnapshot_ToolSetParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_Tool(value: RevisionSnapshot_ToolParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_ToolSetSkill(value: RevisionSnapshot_ToolSetSkillParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_ToolSetSecret(value: RevisionSnapshot_ToolSetSecretParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_WorkspaceSecret(value: RevisionSnapshot_WorkspaceSecretParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AiProviderKey(value: RevisionSnapshot_AiProviderKeyParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_Widget(value: RevisionSnapshot_WidgetParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AgentPool(value: RevisionSnapshot_AgentPoolParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AgentSchedule(value: RevisionSnapshot_AgentScheduleParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_Model(value: RevisionSnapshot_ModelParam | null | undefined): unknown;
 //# sourceMappingURL=types.d.ts.map
