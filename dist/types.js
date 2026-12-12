@@ -6,6 +6,22 @@ export function wireArray(value, fn) {
 export function wireMap(value, fn) {
     return value == null ? value : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fn(v)]));
 }
+export function wireAIProviderKey(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAIProviderKeyInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
 export function wireAPIKeySpec(value) {
     if (value == null || typeof value !== 'object')
         return value;
@@ -20,6 +36,18 @@ export function wireAPIKeySpec(value) {
         out["workspaceAssignments"] = value.workspaceAssignments;
     return out;
 }
+export function wireAccountResourceMetadata(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.name !== undefined)
+        out["name"] = value.name;
+    if (value.externalId !== undefined)
+        out["externalId"] = value.externalId;
+    if (value.labels !== undefined)
+        out["labels"] = value.labels;
+    return out;
+}
 export function wireAddAgentVariationAssignmentRequest(value) {
     if (value == null || typeof value !== 'object')
         return value;
@@ -30,6 +58,106 @@ export function wireAddAgentVariationAssignmentRequest(value) {
         case "agentPoolId": return wireAddAgentVariationAssignmentRequest_AgentPoolId(value);
         default: return value;
     }
+}
+export function wireAgent(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAgentInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireAgentPool(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAgentPoolInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireAgentSchedule(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAgentScheduleInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireAgentSkillDetail(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAgentSkillInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireAgentVariation(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireAgentVariationInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    if (value.score !== undefined)
+        out["score"] = value.score;
+    if (value.feedbackCount !== undefined)
+        out["feedbackCount"] = value.feedbackCount;
+    return out;
+}
+export function wireBareMetadata(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
 }
 export function wireConfig_OpenAPI(value) {
     if (value == null || typeof value !== 'object')
@@ -51,6 +179,44 @@ export function wireCreateAgentVariationRequest(value) {
         out["spec"] = value.spec;
     return out;
 }
+export function wireMemoryEntryDetail(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    if (value.content !== undefined)
+        out["content"] = value.content;
+    return out;
+}
+export function wireMemoryEntryInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireMemoryLayer(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = wireMemoryLayerSpec(value.spec);
+    return out;
+}
+export function wireMemoryLayerInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
 export function wireMemoryLayerSpec(value) {
     if (value == null || typeof value !== 'object')
         return value;
@@ -63,12 +229,38 @@ export function wireMemoryLayerSpec(value) {
         out["episodicKey"] = value.episodicKey;
     return out;
 }
+export function wireModel(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireModelInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
 export function wireObjectiveEpisodicConfig(value) {
     if (value == null || typeof value !== 'object')
         return value;
     const out = {};
     if (value.key !== undefined)
         out["key"] = value.key;
+    return out;
+}
+export function wireProfile(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireAccountResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
     return out;
 }
 export function wireRemoveAgentVariationAssignmentRequest(value) {
@@ -81,6 +273,142 @@ export function wireRemoveAgentVariationAssignmentRequest(value) {
         case "agentPoolId": return wireRemoveAgentVariationAssignmentRequest_AgentPoolId(value);
         default: return value;
     }
+}
+export function wireResourceMetadata(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.name !== undefined)
+        out["name"] = value.name;
+    if (value.externalId !== undefined)
+        out["externalId"] = value.externalId;
+    if (value.labels !== undefined)
+        out["labels"] = value.labels;
+    return out;
+}
+export function wireRevisionSnapshot(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    switch (value["type"]) {
+        case "agent": return wireRevisionSnapshot_Agent(value);
+        case "agentVariation": return wireRevisionSnapshot_AgentVariation(value);
+        case "agentSkill": return wireRevisionSnapshot_AgentSkill(value);
+        case "memoryLayer": return wireRevisionSnapshot_MemoryLayer(value);
+        case "memoryEntry": return wireRevisionSnapshot_MemoryEntry(value);
+        case "toolSet": return wireRevisionSnapshot_ToolSet(value);
+        case "tool": return wireRevisionSnapshot_Tool(value);
+        case "toolSetSkill": return wireRevisionSnapshot_ToolSetSkill(value);
+        case "toolSetSecret": return wireRevisionSnapshot_ToolSetSecret(value);
+        case "workspaceSecret": return wireRevisionSnapshot_WorkspaceSecret(value);
+        case "aiProviderKey": return wireRevisionSnapshot_AiProviderKey(value);
+        case "widget": return wireRevisionSnapshot_Widget(value);
+        case "agentPool": return wireRevisionSnapshot_AgentPool(value);
+        case "agentSchedule": return wireRevisionSnapshot_AgentSchedule(value);
+        case "model": return wireRevisionSnapshot_Model(value);
+        default: return value;
+    }
+}
+export function wireSkillResource(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
+export function wireSubjectReference(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
+export function wireTenantReference(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
+export function wireTool(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = wireToolSpec(value.spec);
+    return out;
+}
+export function wireToolInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.toolSet !== undefined)
+        out["toolSet"] = wireResourceMetadata(value.toolSet);
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireToolSet(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireToolSetInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    if (value.availableTools !== undefined)
+        out["availableTools"] = value.availableTools;
+    if (value.omittedTools !== undefined)
+        out["omittedTools"] = value.omittedTools;
+    return out;
+}
+export function wireToolSetSecret(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireToolSetSecretInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
+export function wireToolSetSkill(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = wireToolSetSkillSpec(value.spec);
+    return out;
+}
+export function wireToolSetSkillInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.toolSet !== undefined)
+        out["toolSet"] = wireResourceMetadata(value.toolSet);
+    return out;
+}
+export function wireToolSetSkillSpec(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
 }
 export function wireToolSpec(value) {
     if (value == null || typeof value !== 'object')
@@ -108,6 +436,24 @@ export function wireToolSpec_Config(value) {
         default: return value;
     }
 }
+export function wireWidget(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireWidgetInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
+    return out;
+}
 export function wireWidgetSessionSpec(value) {
     if (value == null || typeof value !== 'object')
         return value;
@@ -124,6 +470,24 @@ export function wireWidgetSessionSpec(value) {
         out["pinnedParameters"] = value.pinnedParameters;
     if (value.subAgentInheritance !== undefined)
         out["subAgentInheritance"] = value.subAgentInheritance;
+    return out;
+}
+export function wireWorkspaceSecret(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireWorkspaceSecretInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.createdBy !== undefined)
+        out["createdBy"] = wireProfile(value.createdBy);
     return out;
 }
 export function wireToolSpec_Config_Openapi(value) {
@@ -214,6 +578,156 @@ export function wireRemoveAgentVariationAssignmentRequest_AgentPoolId(value) {
         out["type"] = value.type;
     if (value.agentPoolId !== undefined)
         out["agentPoolId"] = value.agentPoolId;
+    return out;
+}
+export function wireRevisionSnapshot_Agent(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agent !== undefined)
+        out["agent"] = wireAgent(value.agent);
+    return out;
+}
+export function wireRevisionSnapshot_AgentVariation(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agentVariation !== undefined)
+        out["agentVariation"] = wireAgentVariation(value.agentVariation);
+    return out;
+}
+export function wireRevisionSnapshot_AgentSkill(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agentSkill !== undefined)
+        out["agentSkill"] = wireAgentSkillDetail(value.agentSkill);
+    return out;
+}
+export function wireRevisionSnapshot_MemoryLayer(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.memoryLayer !== undefined)
+        out["memoryLayer"] = wireMemoryLayer(value.memoryLayer);
+    return out;
+}
+export function wireRevisionSnapshot_MemoryEntry(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.memoryEntry !== undefined)
+        out["memoryEntry"] = wireMemoryEntryDetail(value.memoryEntry);
+    return out;
+}
+export function wireRevisionSnapshot_ToolSet(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.toolSet !== undefined)
+        out["toolSet"] = wireToolSet(value.toolSet);
+    return out;
+}
+export function wireRevisionSnapshot_Tool(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.tool !== undefined)
+        out["tool"] = wireTool(value.tool);
+    return out;
+}
+export function wireRevisionSnapshot_ToolSetSkill(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.toolSetSkill !== undefined)
+        out["toolSetSkill"] = wireToolSetSkill(value.toolSetSkill);
+    return out;
+}
+export function wireRevisionSnapshot_ToolSetSecret(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.toolSetSecret !== undefined)
+        out["toolSetSecret"] = wireToolSetSecret(value.toolSetSecret);
+    return out;
+}
+export function wireRevisionSnapshot_WorkspaceSecret(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.workspaceSecret !== undefined)
+        out["workspaceSecret"] = wireWorkspaceSecret(value.workspaceSecret);
+    return out;
+}
+export function wireRevisionSnapshot_AiProviderKey(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.aiProviderKey !== undefined)
+        out["aiProviderKey"] = wireAIProviderKey(value.aiProviderKey);
+    return out;
+}
+export function wireRevisionSnapshot_Widget(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.widget !== undefined)
+        out["widget"] = wireWidget(value.widget);
+    return out;
+}
+export function wireRevisionSnapshot_AgentPool(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agentPool !== undefined)
+        out["agentPool"] = wireAgentPool(value.agentPool);
+    return out;
+}
+export function wireRevisionSnapshot_AgentSchedule(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agentSchedule !== undefined)
+        out["agentSchedule"] = wireAgentSchedule(value.agentSchedule);
+    return out;
+}
+export function wireRevisionSnapshot_Model(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.model !== undefined)
+        out["model"] = wireModel(value.model);
     return out;
 }
 //# sourceMappingURL=types.js.map

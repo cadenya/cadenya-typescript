@@ -12,6 +12,7 @@ import { AiProviderKeys } from './resources/ai-provider-keys.js';
 import { Models } from './resources/models.js';
 import { MemoryLayers } from './resources/memory-layers.js';
 import { Objectives } from './resources/objectives.js';
+import { Revisions } from './resources/revisions.js';
 import { ToolSearch } from './resources/tool-search.js';
 import { Tenants } from './resources/tenants.js';
 import { ToolSets } from './resources/tool-sets.js';
@@ -59,6 +60,7 @@ export declare class Cadenya {
     readonly models: Models;
     readonly memoryLayers: MemoryLayers;
     readonly objectives: Objectives;
+    readonly revisions: Revisions;
     readonly toolSearch: ToolSearch;
     readonly tenants: Tenants;
     readonly toolSets: ToolSets;

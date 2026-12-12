@@ -463,6 +463,9 @@ export type AgentPoolState = 'AGENT_POOL_STATE_UNSPECIFIED' | 'AGENT_POOL_STATE_
 export interface AgentPool {
   metadata: ResourceMetadata;
   spec: AgentPoolSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info?: AgentPoolInfo;
   /**
    * Output only. Pools are created INACTIVE. Use :activate, :deactivate,
@@ -560,6 +563,9 @@ export type AgentScheduleState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_P
 export interface AgentSchedule {
   metadata: ResourceMetadata;
   spec: AgentScheduleSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: AgentScheduleInfo;
   /**
    * The current lifecycle state of the schedule. Output only. Schedules are
@@ -677,6 +683,9 @@ export interface AgentSkill {
    */
   metadata: ResourceMetadata;
   spec: AgentSkillSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: AgentSkillInfo;
 }
 
@@ -686,6 +695,9 @@ export interface AgentSkill {
 export interface AgentSkillDetail {
   metadata: ResourceMetadata;
   spec: AgentSkillSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: AgentSkillInfo;
   /**
    * The skill's body, as Markdown.
@@ -1120,6 +1132,22 @@ export interface AgentVariationSpec_ProgressiveDiscovery {
    *  than searching.
    */
   hints?: Array<string>;
+}
+
+export interface ApproveRevisionRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * ID of the proposed revision to approve.
+   */
+  id?: string;
+  /**
+   * Check whether the approval would succeed without changing anything. The
+   *  response describes the revision that would be recorded; it is not stored.
+   */
+  validateOnly?: boolean;
 }
 
 export interface ApproveToolCallRequest {
@@ -2196,6 +2224,33 @@ export interface CreateResourceMetadata {
   labels?: Record<string, string>;
 }
 
+export interface CreateRevisionRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * ID of the resource the change is proposed for.
+   */
+  resourceId: string;
+  /**
+   * ID of the resource's parent, for a nested resource: the agent of an
+   *  agent variation or skill, the tool set of a tool, the memory layer of an
+   *  entry.
+   */
+  parentId?: string;
+  /**
+   * What the proposal changes and why, for whoever decides on it.
+   */
+  description?: string;
+  /**
+   * The resource as the author wants it to be. The member that is set names
+   *  the kind of resource. Its name, external ID, labels and spec are what an
+   *  approval writes; its ID, timestamps and lifecycle state are ignored.
+   */
+  snapshot: RevisionSnapshot;
+}
+
 export interface CreateToolRequest {
   /**
    * Workspace ID.
@@ -2654,6 +2709,14 @@ export interface ListProfilesResponse {
   pagination?: Page;
 }
 
+export interface ListRevisionsResponse {
+  /**
+   * Revisions without their snapshots.
+   */
+  items: Array<Revision>;
+  pagination?: Page;
+}
+
 /**
  * List tenant subjects response.
  */
@@ -2797,6 +2860,9 @@ export interface MCP_Annotations {
 export interface MemoryEntry {
   metadata: ResourceMetadata;
   spec: MemoryEntrySpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: MemoryEntryInfo;
 }
 
@@ -2817,6 +2883,9 @@ export type MemoryEntryCreateSpec =
 export interface MemoryEntryDetail {
   metadata: ResourceMetadata;
   spec: MemoryEntrySpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: MemoryEntryInfo;
   /**
    * The resolved body of the entry. For entries created or updated via an
@@ -2889,6 +2958,9 @@ export interface MemoryEntryUpdateSpec {
 export interface MemoryLayer {
   metadata: ResourceMetadata;
   spec: MemoryLayerSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: MemoryLayerInfo;
 }
 
@@ -4350,6 +4422,17 @@ export interface ReasoningDelta {
   offset: number;
 }
 
+export interface RejectRevisionRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * ID of the proposed revision to reject.
+   */
+  id?: string;
+}
+
 export interface RemoveAPIKeyWorkspaceRequest {
   /**
    * The API key to remove the workspace from. Accepts the canonical `apikey_…` form or the `external_id:<value>` form.
@@ -4466,6 +4549,12 @@ export interface ResourceMetadata {
    * Timestamp when this resource was last updated
    */
   updatedAt?: string;
+  /**
+   * Number of this version of the resource. Starts at 1 and increases by one
+   *  each time the resource's metadata, spec or state changes. Unset on
+   *  resource types that do not keep a revision history.
+   */
+  revision?: string;
 }
 
 /**
@@ -4493,6 +4582,22 @@ export interface RespondToObjectiveElicitationRequest {
    *  other action.
    */
   content?: Record<string, unknown>;
+}
+
+export interface RestoreRevisionRequest {
+  /**
+   * Workspace ID.
+   */
+  workspaceId?: string;
+  /**
+   * ID of the revision to restore.
+   */
+  id?: string;
+  /**
+   * Check whether the restore would succeed without changing anything. The
+   *  response describes the revision that would be recorded; it is not stored.
+   */
+  validateOnly?: boolean;
 }
 
 /**
@@ -4557,6 +4662,151 @@ export interface RevealAPIKeyRequest {
    */
   id?: string;
 }
+
+export type RevisionState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+
+/**
+ * One entry in a resource's history, without the resource itself.
+ */
+export interface Revision {
+  metadata: OperationMetadata;
+  info: RevisionInfo;
+  state: RevisionState;
+}
+
+export type RevisionDetailState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+
+/**
+ * One entry in a resource's history, with the resource as it stood.
+ */
+export interface RevisionDetail {
+  metadata: OperationMetadata;
+  info: RevisionInfo;
+  state: RevisionDetailState;
+  snapshot: RevisionSnapshot;
+  /**
+   * The resource as it stood before this revision, when the request asked
+   *  for it with include_base: the revision numbered one lower, or for a
+   *  proposal the revision it was drafted against. Unset on a first revision
+   *  and when that earlier revision no longer exists, so everything the
+   *  snapshot holds reads as added.
+   */
+  baseSnapshot?: RevisionSnapshot;
+}
+
+export type RevisionInfoAction = 'REVISION_ACTION_UNSPECIFIED' | 'REVISION_ACTION_CREATE' | 'REVISION_ACTION_UPDATE' | 'REVISION_ACTION_DELETE' | 'REVISION_ACTION_STATE_CHANGE' | 'REVISION_ACTION_RESTORE' | 'REVISION_ACTION_APPROVE' | 'REVISION_ACTION_BASELINE';
+
+/**
+ * How much of this revision a restore writes back. The lifecycle state is
+ *  never restored.
+ */
+export type RevisionInfoRestoreScope = 'REVISION_RESTORE_SCOPE_UNSPECIFIED' | 'REVISION_RESTORE_SCOPE_NONE' | 'REVISION_RESTORE_SCOPE_METADATA' | 'REVISION_RESTORE_SCOPE_FULL';
+
+/**
+ * What a revision changed, on which resource, and who made it.
+ */
+export interface RevisionInfo {
+  /**
+   * The kind of resource, such as "agent" or "agent_variation".
+   */
+  resourceType: string;
+  /**
+   * ID of the resource this revision belongs to.
+   */
+  resourceId: string;
+  /**
+   * ID of the resource's parent, for a nested resource: the agent of an
+   *  agent variation.
+   */
+  parentId?: string;
+  /**
+   * The resource's revision number. Set on applied revisions.
+   */
+  revision?: string;
+  action: RevisionInfoAction;
+  /**
+   * Who made the change.
+   */
+  profile?: Profile;
+  /**
+   * The API key the change was made with, when it was made with one.
+   */
+  apiKeyId?: string;
+  /**
+   * The objective whose agent made the change, when one did.
+   */
+  objectiveId?: string;
+  /**
+   * The fields that differ from the revision before, as JSON paths such as
+   *  "spec.systemPromptTemplate". Empty for a create or a delete.
+   */
+  changedPaths: Array<string>;
+  /**
+   * The revision a restore restored, or the proposal an approval applied.
+   */
+  sourceRevisionId?: string;
+  /**
+   * Size of the stored snapshot in bytes.
+   */
+  sizeBytes: string;
+  /**
+   * The resource's revision number when a proposal was drafted. Set on
+   *  proposals, and kept once they are approved or rejected.
+   */
+  baseRevision?: string;
+  /**
+   * The author's note on a proposal: what it changes and why.
+   */
+  description?: string;
+  /**
+   * Who approved or rejected a proposal.
+   */
+  decidedBy?: Profile;
+  /**
+   * When a proposal was approved or rejected.
+   */
+  decidedAt?: string;
+  /**
+   * True for an open proposal whose resource has changed since it was
+   *  drafted, or has been deleted. A stale proposal cannot be approved.
+   */
+  stale?: boolean;
+  /**
+   * How much of this revision a restore writes back. The lifecycle state is
+   *  never restored.
+   */
+  restoreScope: RevisionInfoRestoreScope;
+  /**
+   * The top-level resource this one lives under, such as the agent of a
+   *  variation or of a memory entry. A top-level resource owns itself.
+   */
+  ownerId?: string;
+  /**
+   * The resource's name when the revision was made.
+   */
+  resourceName?: string;
+}
+
+/**
+ * The resource as it stood at a revision. Exactly one member is set, and
+ *  `type` names it.
+ */
+export type RevisionSnapshot =
+  | RevisionSnapshot_Agent
+  | RevisionSnapshot_AgentVariation
+  | RevisionSnapshot_AgentSkill
+  | RevisionSnapshot_MemoryLayer
+  | RevisionSnapshot_MemoryEntry
+  | RevisionSnapshot_ToolSet
+  | RevisionSnapshot_Tool
+  | RevisionSnapshot_ToolSetSkill
+  | RevisionSnapshot_ToolSetSecret
+  | RevisionSnapshot_WorkspaceSecret
+  | RevisionSnapshot_AiProviderKey
+  | RevisionSnapshot_Widget
+  | RevisionSnapshot_AgentPool
+  | RevisionSnapshot_AgentSchedule
+  | RevisionSnapshot_Model;
 
 /**
  * Revoke widget session request.
@@ -5161,6 +5411,9 @@ export type ToolState = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED
 export interface Tool {
   metadata: ResourceMetadata;
   spec: ToolSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info?: ToolInfo;
   /**
    * The current lifecycle state of the tool. Output only. Use the :omit and
@@ -5997,6 +6250,10 @@ export interface ToolSetSecretInfo {
 }
 
 export interface ToolSetSecretSpec {
+  /**
+   * The secret value. Required on create. It is write-only: no read returns
+   *  it, and a revision snapshot never holds it.
+   */
   value?: string;
 }
 
@@ -6018,6 +6275,9 @@ export interface ToolSetSkill {
    */
   metadata: ResourceMetadata;
   spec: ToolSetSkillSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info: ToolSetSkillInfo;
   /**
    * Output only. Use the :omit and :restore actions to change it; a tool set
@@ -7031,6 +7291,9 @@ export type WidgetState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED
 export interface Widget {
   metadata: ResourceMetadata;
   spec: WidgetSpec;
+  /**
+   * Details the server derives. Output only.
+   */
   info?: WidgetInfo;
   /**
    * The current lifecycle state of the widget. Output only. Widgets are
@@ -7362,6 +7625,10 @@ export interface WorkspaceSecretInfo {
 }
 
 export interface WorkspaceSecretSpec {
+  /**
+   * The secret value. Required on create. It is write-only: no read returns
+   *  it, and a revision snapshot never holds it.
+   */
   value?: string;
 }
 
@@ -8250,6 +8517,81 @@ export interface CreateAndStreamObjectiveResponse_Event {
   event: ObjectiveEvent;
 }
 
+export interface RevisionSnapshot_Agent {
+  type: 'agent';
+  agent: Agent;
+}
+
+export interface RevisionSnapshot_AgentVariation {
+  type: 'agentVariation';
+  agentVariation: AgentVariation;
+}
+
+export interface RevisionSnapshot_AgentSkill {
+  type: 'agentSkill';
+  agentSkill: AgentSkillDetail;
+}
+
+export interface RevisionSnapshot_MemoryLayer {
+  type: 'memoryLayer';
+  memoryLayer: MemoryLayer;
+}
+
+export interface RevisionSnapshot_MemoryEntry {
+  type: 'memoryEntry';
+  memoryEntry: MemoryEntryDetail;
+}
+
+export interface RevisionSnapshot_ToolSet {
+  type: 'toolSet';
+  toolSet: ToolSet;
+}
+
+export interface RevisionSnapshot_Tool {
+  type: 'tool';
+  tool: Tool;
+}
+
+export interface RevisionSnapshot_ToolSetSkill {
+  type: 'toolSetSkill';
+  toolSetSkill: ToolSetSkill;
+}
+
+export interface RevisionSnapshot_ToolSetSecret {
+  type: 'toolSetSecret';
+  toolSetSecret: ToolSetSecret;
+}
+
+export interface RevisionSnapshot_WorkspaceSecret {
+  type: 'workspaceSecret';
+  workspaceSecret: WorkspaceSecret;
+}
+
+export interface RevisionSnapshot_AiProviderKey {
+  type: 'aiProviderKey';
+  aiProviderKey: AIProviderKey;
+}
+
+export interface RevisionSnapshot_Widget {
+  type: 'widget';
+  widget: Widget;
+}
+
+export interface RevisionSnapshot_AgentPool {
+  type: 'agentPool';
+  agentPool: AgentPool;
+}
+
+export interface RevisionSnapshot_AgentSchedule {
+  type: 'agentSchedule';
+  agentSchedule: AgentSchedule;
+}
+
+export interface RevisionSnapshot_Model {
+  type: 'model';
+  model: Model;
+}
+
 /**
  * TOKEN_EXPIRED identifies access-token expiry beyond the 60-second clock-skew tolerance. That token cannot renew; use already-installed newer credentials or require explicit app reauthentication. SESSION_* reasons are terminal. Never infer renewability from HTTP status alone.
  */
@@ -8330,6 +8672,10 @@ export type ObjectiveServiceListObjectiveToolCallsExecutionStatus = 'TOOL_CALL_E
  */
 export type CreateAndStreamObjectiveRequestSubAgentInheritance2 = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
+export type RevisionServiceListRevisionsAction = 'REVISION_ACTION_UNSPECIFIED' | 'REVISION_ACTION_CREATE' | 'REVISION_ACTION_UPDATE' | 'REVISION_ACTION_DELETE' | 'REVISION_ACTION_STATE_CHANGE' | 'REVISION_ACTION_RESTORE' | 'REVISION_ACTION_APPROVE' | 'REVISION_ACTION_BASELINE';
+
+export type RevisionServiceListRevisionsState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+
 export type ToolServiceListToolSetsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED';
 
 export type ToolServiceListToolSetSkillsStates = 'STATE_UNSPECIFIED' | 'STATE_AVAILABLE' | 'STATE_OMITTED' | 'STATE_ARCHIVED';
@@ -8340,6 +8686,14 @@ export type WidgetSessionServiceListWidgetSessionsState = 'STATE_UNSPECIFIED' | 
 
 
 // ---- request input shapes (direction-aware) ----
+
+export interface AIProviderKeyParam {
+  metadata: ResourceMetadataParam;
+  spec: AIProviderKeySpec;
+}
+
+export interface AIProviderKeyInfoParam {
+}
 
 export interface APIKeySpecParam {
   /**
@@ -8389,7 +8743,96 @@ export interface APIKeySpecParam {
   workspaceAssignments: Array<APIKeyWorkspaceAssignment>;
 }
 
+export interface AccountResourceMetadataParam {
+  /**
+   * Human-readable name for the resource (e.g., "Customer Support Agent", "Email Tool")
+   *  Required for resources that users interact with directly
+   */
+  name: string;
+  /**
+   * External ID for the resource (e.g., a workflow ID from an external system)
+   */
+  externalId: string;
+  /**
+   * Key-value pairs for categorization and filtering. Values are 0-63
+   *  alphanumeric characters with "-", "_", or "." allowed between; keys
+   *  follow the same shape and additionally accept an optional DNS-subdomain
+   *  prefix (e.g. "cadenya.com/") of at most 253 characters.
+   *  Examples: {"environment": "production", "team": "platform", "version": "v2"}
+   */
+  labels: Record<string, string>;
+}
+
 export type AddAgentVariationAssignmentRequestParam = AddAgentVariationAssignmentRequest_ToolIdParam | AddAgentVariationAssignmentRequest_ToolSetIdParam | AddAgentVariationAssignmentRequest_SubAgentIdParam | AddAgentVariationAssignmentRequest_AgentPoolIdParam;
+
+export interface AgentParam {
+  /**
+   * Resource metadata
+   */
+  metadata: ResourceMetadataParam;
+  /**
+   * Agent specification
+   */
+  spec: AgentSpec;
+}
+
+export interface AgentInfoParam {
+  createdBy?: ProfileParam;
+}
+
+export interface AgentPoolParam {
+  metadata: ResourceMetadataParam;
+  spec: AgentPoolSpec;
+}
+
+export interface AgentPoolInfoParam {
+  createdBy: ProfileParam;
+}
+
+export interface AgentScheduleParam {
+  metadata: ResourceMetadataParam;
+  spec: AgentScheduleSpec;
+}
+
+export interface AgentScheduleInfoParam {
+  createdBy?: ProfileParam;
+}
+
+export interface AgentSkillDetailParam {
+  metadata: ResourceMetadataParam;
+  spec: AgentSkillSpec;
+}
+
+export interface AgentSkillInfoParam {
+  createdBy?: ProfileParam;
+}
+
+export interface AgentVariationParam {
+  /**
+   * Resource metadata
+   */
+  metadata: ResourceMetadataParam;
+  /**
+   * Variation specification
+   */
+  spec: AgentVariationSpec;
+}
+
+export interface AgentVariationInfoParam {
+  createdBy?: ProfileParam;
+  /**
+   * Thompson Sampling score: posterior mean of Beta(ts_alpha, ts_beta).
+   *  Range [0, 1] where 0.5 = neutral, >0.5 = positive, <0.5 = negative.
+   */
+  score: number;
+  /**
+   * Total number of objective feedbacks received for this variation
+   */
+  feedbackCount: number;
+}
+
+export interface BareMetadataParam {
+}
 
 export interface Config_OpenAPIParam {
   path?: string;
@@ -8399,6 +8842,30 @@ export interface Config_OpenAPIParam {
 export interface CreateAgentVariationRequestParam {
   metadata: CreateResourceMetadata;
   spec: AgentVariationSpec;
+}
+
+export interface MemoryEntryDetailParam {
+  metadata: ResourceMetadataParam;
+  spec: MemoryEntrySpec;
+  /**
+   * The resolved body of the entry. For entries created or updated via an
+   *  upload_id, this is the ingested content, not the original upload handle.
+   *  May be empty; an entry with only a key and description is valid.
+   */
+  content: string;
+}
+
+export interface MemoryEntryInfoParam {
+  createdBy?: ProfileParam;
+}
+
+export interface MemoryLayerParam {
+  metadata: ResourceMetadataParam;
+  spec: MemoryLayerSpecParam;
+}
+
+export interface MemoryLayerInfoParam {
+  createdBy?: ProfileParam;
 }
 
 export interface MemoryLayerSpecParam {
@@ -8423,6 +8890,20 @@ export interface MemoryLayerSpecParam {
   episodicKey: string;
 }
 
+export interface ModelParam {
+  /**
+   * Resource metadata
+   */
+  metadata: ResourceMetadataParam;
+  /**
+   * Model specification
+   */
+  spec: ModelSpec;
+}
+
+export interface ModelInfoParam {
+}
+
 export interface ObjectiveEpisodicConfigParam {
   /**
    * The caller-supplied episodic key. Objectives created with the same key
@@ -8433,7 +8914,88 @@ export interface ObjectiveEpisodicConfigParam {
   key: string;
 }
 
+export interface ProfileParam {
+  metadata: AccountResourceMetadataParam;
+  spec: ProfileSpec;
+}
+
 export type RemoveAgentVariationAssignmentRequestParam = RemoveAgentVariationAssignmentRequest_ToolIdParam | RemoveAgentVariationAssignmentRequest_ToolSetIdParam | RemoveAgentVariationAssignmentRequest_SubAgentIdParam | RemoveAgentVariationAssignmentRequest_AgentPoolIdParam;
+
+export interface ResourceMetadataParam {
+  /**
+   * Human-readable name for the resource (e.g., "Customer Support Agent", "Email Tool")
+   *  Required for resources that users interact with directly
+   */
+  name: string;
+  /**
+   * External ID for the resource (e.g., a workflow ID from an external system)
+   */
+  externalId: string;
+  /**
+   * Key-value pairs for categorization and filtering. Values are 0-63
+   *  alphanumeric characters with "-", "_", or "." allowed between; keys
+   *  follow the same shape and additionally accept an optional DNS-subdomain
+   *  prefix (e.g. "cadenya.com/") of at most 253 characters.
+   *  Examples: {"environment": "production", "team": "platform", "version": "v2"}
+   */
+  labels: Record<string, string>;
+}
+
+export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam;
+
+export interface SkillResourceParam {
+}
+
+export interface SubjectReferenceParam {
+}
+
+export interface TenantReferenceParam {
+}
+
+export interface ToolParam {
+  metadata: ResourceMetadataParam;
+  spec: ToolSpecParam;
+}
+
+export interface ToolInfoParam {
+  toolSet?: ResourceMetadataParam;
+  createdBy?: ProfileParam;
+}
+
+export interface ToolSetParam {
+  metadata: ResourceMetadataParam;
+  spec: ToolSetSpec;
+}
+
+export interface ToolSetInfoParam {
+  createdBy?: ProfileParam;
+  availableTools: number;
+  omittedTools: number;
+}
+
+export interface ToolSetSecretParam {
+  metadata: ResourceMetadataParam;
+  spec: ToolSetSecretSpec;
+}
+
+export interface ToolSetSecretInfoParam {
+  createdBy?: ProfileParam;
+}
+
+export interface ToolSetSkillParam {
+  /**
+   * metadata.name is the skill's name on its server.
+   */
+  metadata: ResourceMetadataParam;
+  spec: ToolSetSkillSpecParam;
+}
+
+export interface ToolSetSkillInfoParam {
+  toolSet: ResourceMetadataParam;
+}
+
+export interface ToolSetSkillSpecParam {
+}
 
 export interface ToolSpecParam {
   description: string;
@@ -8470,6 +9032,15 @@ export interface ToolSpecParam {
 }
 
 export type ToolSpec_ConfigParam = ToolSpec_Config_Http | ToolSpec_Config_Mcp | ToolSpec_Config_OpenapiParam | ToolSpec_Config_Bare;
+
+export interface WidgetParam {
+  metadata: ResourceMetadataParam;
+  spec: WidgetSpec;
+}
+
+export interface WidgetInfoParam {
+  createdBy?: ProfileParam;
+}
 
 export interface WidgetSessionSpecParam {
   /**
@@ -8515,6 +9086,15 @@ export interface WidgetSessionSpecParam {
    *  creates, as CreateObjectiveRequest.sub_agent_inheritance.
    */
   subAgentInheritance?: WidgetSessionSpecSubAgentInheritance;
+}
+
+export interface WorkspaceSecretParam {
+  metadata: ResourceMetadataParam;
+  spec: WorkspaceSecretSpec;
+}
+
+export interface WorkspaceSecretInfoParam {
+  createdBy?: ProfileParam;
 }
 
 export interface ToolSpec_Config_OpenapiParam {
@@ -8568,6 +9148,81 @@ export interface RemoveAgentVariationAssignmentRequest_AgentPoolIdParam {
   agentPoolId: string;
 }
 
+export interface RevisionSnapshot_AgentParam {
+  type: 'agent';
+  agent: AgentParam;
+}
+
+export interface RevisionSnapshot_AgentVariationParam {
+  type: 'agentVariation';
+  agentVariation: AgentVariationParam;
+}
+
+export interface RevisionSnapshot_AgentSkillParam {
+  type: 'agentSkill';
+  agentSkill: AgentSkillDetailParam;
+}
+
+export interface RevisionSnapshot_MemoryLayerParam {
+  type: 'memoryLayer';
+  memoryLayer: MemoryLayerParam;
+}
+
+export interface RevisionSnapshot_MemoryEntryParam {
+  type: 'memoryEntry';
+  memoryEntry: MemoryEntryDetailParam;
+}
+
+export interface RevisionSnapshot_ToolSetParam {
+  type: 'toolSet';
+  toolSet: ToolSetParam;
+}
+
+export interface RevisionSnapshot_ToolParam {
+  type: 'tool';
+  tool: ToolParam;
+}
+
+export interface RevisionSnapshot_ToolSetSkillParam {
+  type: 'toolSetSkill';
+  toolSetSkill: ToolSetSkillParam;
+}
+
+export interface RevisionSnapshot_ToolSetSecretParam {
+  type: 'toolSetSecret';
+  toolSetSecret: ToolSetSecretParam;
+}
+
+export interface RevisionSnapshot_WorkspaceSecretParam {
+  type: 'workspaceSecret';
+  workspaceSecret: WorkspaceSecretParam;
+}
+
+export interface RevisionSnapshot_AiProviderKeyParam {
+  type: 'aiProviderKey';
+  aiProviderKey: AIProviderKeyParam;
+}
+
+export interface RevisionSnapshot_WidgetParam {
+  type: 'widget';
+  widget: WidgetParam;
+}
+
+export interface RevisionSnapshot_AgentPoolParam {
+  type: 'agentPool';
+  agentPool: AgentPoolParam;
+}
+
+export interface RevisionSnapshot_AgentScheduleParam {
+  type: 'agentSchedule';
+  agentSchedule: AgentScheduleParam;
+}
+
+export interface RevisionSnapshot_ModelParam {
+  type: 'model';
+  model: ModelParam;
+}
+
 
 // ---- request wire projections (strip readOnly at runtime) ----
 
@@ -8577,6 +9232,20 @@ export function wireArray<T>(value: Array<T> | null | undefined, fn: (v: T) => u
 
 export function wireMap<T>(value: Record<string, T> | null | undefined, fn: (v: T) => unknown): unknown {
   return value == null ? value : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fn(v)]));
+}
+
+export function wireAIProviderKey(value: AIProviderKeyParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAIProviderKeyInfo(value: AIProviderKeyInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
 }
 
 export function wireAPIKeySpec(value: APIKeySpecParam | null | undefined): unknown {
@@ -8589,6 +9258,15 @@ export function wireAPIKeySpec(value: APIKeySpecParam | null | undefined): unkno
   return out;
 }
 
+export function wireAccountResourceMetadata(value: AccountResourceMetadataParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.name !== undefined) out["name"] = value.name;
+  if (value.externalId !== undefined) out["externalId"] = value.externalId;
+  if (value.labels !== undefined) out["labels"] = value.labels;
+  return out;
+}
+
 export function wireAddAgentVariationAssignmentRequest(value: AddAgentVariationAssignmentRequestParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   switch ((value as never as Record<string, unknown>)["type"]) {
@@ -8598,6 +9276,89 @@ export function wireAddAgentVariationAssignmentRequest(value: AddAgentVariationA
     case "agentPoolId": return wireAddAgentVariationAssignmentRequest_AgentPoolId((value as never));
     default: return value;
   }
+}
+
+export function wireAgent(value: AgentParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAgentInfo(value: AgentInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireAgentPool(value: AgentPoolParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAgentPoolInfo(value: AgentPoolInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireAgentSchedule(value: AgentScheduleParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAgentScheduleInfo(value: AgentScheduleInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireAgentSkillDetail(value: AgentSkillDetailParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAgentSkillInfo(value: AgentSkillInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireAgentVariation(value: AgentVariationParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireAgentVariationInfo(value: AgentVariationInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  if (value.score !== undefined) out["score"] = value.score;
+  if (value.feedbackCount !== undefined) out["feedbackCount"] = value.feedbackCount;
+  return out;
+}
+
+export function wireBareMetadata(value: BareMetadataParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
 }
 
 export function wireConfig_OpenAPI(value: Config_OpenAPIParam | null | undefined): unknown {
@@ -8616,6 +9377,37 @@ export function wireCreateAgentVariationRequest(value: CreateAgentVariationReque
   return out;
 }
 
+export function wireMemoryEntryDetail(value: MemoryEntryDetailParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  if (value.content !== undefined) out["content"] = value.content;
+  return out;
+}
+
+export function wireMemoryEntryInfo(value: MemoryEntryInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireMemoryLayer(value: MemoryLayerParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = wireMemoryLayerSpec(value.spec);
+  return out;
+}
+
+export function wireMemoryLayerInfo(value: MemoryLayerInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
 export function wireMemoryLayerSpec(value: MemoryLayerSpecParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
@@ -8625,10 +9417,32 @@ export function wireMemoryLayerSpec(value: MemoryLayerSpecParam | null | undefin
   return out;
 }
 
+export function wireModel(value: ModelParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireModelInfo(value: ModelInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
+}
+
 export function wireObjectiveEpisodicConfig(value: ObjectiveEpisodicConfigParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
   if (value.key !== undefined) out["key"] = value.key;
+  return out;
+}
+
+export function wireProfile(value: ProfileParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireAccountResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
   return out;
 }
 
@@ -8641,6 +9455,124 @@ export function wireRemoveAgentVariationAssignmentRequest(value: RemoveAgentVari
     case "agentPoolId": return wireRemoveAgentVariationAssignmentRequest_AgentPoolId((value as never));
     default: return value;
   }
+}
+
+export function wireResourceMetadata(value: ResourceMetadataParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.name !== undefined) out["name"] = value.name;
+  if (value.externalId !== undefined) out["externalId"] = value.externalId;
+  if (value.labels !== undefined) out["labels"] = value.labels;
+  return out;
+}
+
+export function wireRevisionSnapshot(value: RevisionSnapshotParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  switch ((value as never as Record<string, unknown>)["type"]) {
+    case "agent": return wireRevisionSnapshot_Agent((value as never));
+    case "agentVariation": return wireRevisionSnapshot_AgentVariation((value as never));
+    case "agentSkill": return wireRevisionSnapshot_AgentSkill((value as never));
+    case "memoryLayer": return wireRevisionSnapshot_MemoryLayer((value as never));
+    case "memoryEntry": return wireRevisionSnapshot_MemoryEntry((value as never));
+    case "toolSet": return wireRevisionSnapshot_ToolSet((value as never));
+    case "tool": return wireRevisionSnapshot_Tool((value as never));
+    case "toolSetSkill": return wireRevisionSnapshot_ToolSetSkill((value as never));
+    case "toolSetSecret": return wireRevisionSnapshot_ToolSetSecret((value as never));
+    case "workspaceSecret": return wireRevisionSnapshot_WorkspaceSecret((value as never));
+    case "aiProviderKey": return wireRevisionSnapshot_AiProviderKey((value as never));
+    case "widget": return wireRevisionSnapshot_Widget((value as never));
+    case "agentPool": return wireRevisionSnapshot_AgentPool((value as never));
+    case "agentSchedule": return wireRevisionSnapshot_AgentSchedule((value as never));
+    case "model": return wireRevisionSnapshot_Model((value as never));
+    default: return value;
+  }
+}
+
+export function wireSkillResource(value: SkillResourceParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
+}
+
+export function wireSubjectReference(value: SubjectReferenceParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
+}
+
+export function wireTenantReference(value: TenantReferenceParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
+}
+
+export function wireTool(value: ToolParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = wireToolSpec(value.spec);
+  return out;
+}
+
+export function wireToolInfo(value: ToolInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.toolSet !== undefined) out["toolSet"] = wireResourceMetadata(value.toolSet);
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireToolSet(value: ToolSetParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireToolSetInfo(value: ToolSetInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  if (value.availableTools !== undefined) out["availableTools"] = value.availableTools;
+  if (value.omittedTools !== undefined) out["omittedTools"] = value.omittedTools;
+  return out;
+}
+
+export function wireToolSetSecret(value: ToolSetSecretParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireToolSetSecretInfo(value: ToolSetSecretInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
+export function wireToolSetSkill(value: ToolSetSkillParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = wireToolSetSkillSpec(value.spec);
+  return out;
+}
+
+export function wireToolSetSkillInfo(value: ToolSetSkillInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.toolSet !== undefined) out["toolSet"] = wireResourceMetadata(value.toolSet);
+  return out;
+}
+
+export function wireToolSetSkillSpec(value: ToolSetSkillSpecParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
 }
 
 export function wireToolSpec(value: ToolSpecParam | null | undefined): unknown {
@@ -8663,6 +9595,21 @@ export function wireToolSpec_Config(value: ToolSpec_ConfigParam | null | undefin
   }
 }
 
+export function wireWidget(value: WidgetParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireWidgetInfo(value: WidgetInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
+  return out;
+}
+
 export function wireWidgetSessionSpec(value: WidgetSessionSpecParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
@@ -8672,6 +9619,21 @@ export function wireWidgetSessionSpec(value: WidgetSessionSpecParam | null | und
   if (value.expiresAt !== undefined) out["expiresAt"] = value.expiresAt;
   if (value.pinnedParameters !== undefined) out["pinnedParameters"] = value.pinnedParameters;
   if (value.subAgentInheritance !== undefined) out["subAgentInheritance"] = value.subAgentInheritance;
+  return out;
+}
+
+export function wireWorkspaceSecret(value: WorkspaceSecretParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireWorkspaceSecretInfo(value: WorkspaceSecretInfoParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.createdBy !== undefined) out["createdBy"] = wireProfile(value.createdBy);
   return out;
 }
 
@@ -8744,6 +9706,126 @@ export function wireRemoveAgentVariationAssignmentRequest_AgentPoolId(value: Rem
   const out: Record<string, unknown> = {};
   if (value.type !== undefined) out["type"] = value.type;
   if (value.agentPoolId !== undefined) out["agentPoolId"] = value.agentPoolId;
+  return out;
+}
+
+export function wireRevisionSnapshot_Agent(value: RevisionSnapshot_AgentParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.agent !== undefined) out["agent"] = wireAgent(value.agent);
+  return out;
+}
+
+export function wireRevisionSnapshot_AgentVariation(value: RevisionSnapshot_AgentVariationParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.agentVariation !== undefined) out["agentVariation"] = wireAgentVariation(value.agentVariation);
+  return out;
+}
+
+export function wireRevisionSnapshot_AgentSkill(value: RevisionSnapshot_AgentSkillParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.agentSkill !== undefined) out["agentSkill"] = wireAgentSkillDetail(value.agentSkill);
+  return out;
+}
+
+export function wireRevisionSnapshot_MemoryLayer(value: RevisionSnapshot_MemoryLayerParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.memoryLayer !== undefined) out["memoryLayer"] = wireMemoryLayer(value.memoryLayer);
+  return out;
+}
+
+export function wireRevisionSnapshot_MemoryEntry(value: RevisionSnapshot_MemoryEntryParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.memoryEntry !== undefined) out["memoryEntry"] = wireMemoryEntryDetail(value.memoryEntry);
+  return out;
+}
+
+export function wireRevisionSnapshot_ToolSet(value: RevisionSnapshot_ToolSetParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.toolSet !== undefined) out["toolSet"] = wireToolSet(value.toolSet);
+  return out;
+}
+
+export function wireRevisionSnapshot_Tool(value: RevisionSnapshot_ToolParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.tool !== undefined) out["tool"] = wireTool(value.tool);
+  return out;
+}
+
+export function wireRevisionSnapshot_ToolSetSkill(value: RevisionSnapshot_ToolSetSkillParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.toolSetSkill !== undefined) out["toolSetSkill"] = wireToolSetSkill(value.toolSetSkill);
+  return out;
+}
+
+export function wireRevisionSnapshot_ToolSetSecret(value: RevisionSnapshot_ToolSetSecretParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.toolSetSecret !== undefined) out["toolSetSecret"] = wireToolSetSecret(value.toolSetSecret);
+  return out;
+}
+
+export function wireRevisionSnapshot_WorkspaceSecret(value: RevisionSnapshot_WorkspaceSecretParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.workspaceSecret !== undefined) out["workspaceSecret"] = wireWorkspaceSecret(value.workspaceSecret);
+  return out;
+}
+
+export function wireRevisionSnapshot_AiProviderKey(value: RevisionSnapshot_AiProviderKeyParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.aiProviderKey !== undefined) out["aiProviderKey"] = wireAIProviderKey(value.aiProviderKey);
+  return out;
+}
+
+export function wireRevisionSnapshot_Widget(value: RevisionSnapshot_WidgetParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.widget !== undefined) out["widget"] = wireWidget(value.widget);
+  return out;
+}
+
+export function wireRevisionSnapshot_AgentPool(value: RevisionSnapshot_AgentPoolParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.agentPool !== undefined) out["agentPool"] = wireAgentPool(value.agentPool);
+  return out;
+}
+
+export function wireRevisionSnapshot_AgentSchedule(value: RevisionSnapshot_AgentScheduleParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.agentSchedule !== undefined) out["agentSchedule"] = wireAgentSchedule(value.agentSchedule);
+  return out;
+}
+
+export function wireRevisionSnapshot_Model(value: RevisionSnapshot_ModelParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.model !== undefined) out["model"] = wireModel(value.model);
   return out;
 }
 
