@@ -18,6 +18,19 @@ export class Accounts {
         }, options);
     }
     /**
+     * Clears cached remote secret values for the account
+     *
+     * @example
+     * ```ts
+     * await client.accounts.clearRemoteSecretCache();
+     * ```
+     */
+    clearRemoteSecretCache(options) {
+        return this._client.requestAPI(() => {
+            return { method: 'POST', path: `/v1/account:clearRemoteSecretCache`, void: true };
+        }, options);
+    }
+    /**
      * Rotates the challenge token for the account
      *
      * @example
