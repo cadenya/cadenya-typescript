@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/cadenya/cadenya-typescript/compare/v1.13.0...v1.14.0) (2026-12-14)
+
+
+### Features
+
+* remote secret sources and cache clearing ([6fd4f19](https://github.com/cadenya/cadenya-typescript/commit/6fd4f19285bd180643e8bb2d13dca4a09ebadea5))
+
 ## [1.13.0](https://github.com/cadenya/cadenya-typescript/compare/v1.12.0...v1.13.0) (2026-12-12)
 
 
