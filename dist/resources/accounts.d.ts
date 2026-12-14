@@ -13,6 +13,15 @@ export declare class Accounts {
      */
     retrieve(options?: RequestOptions): APIPromise<Account>;
     /**
+     * Clears cached remote secret values for the account
+     *
+     * @example
+     * ```ts
+     * await client.accounts.clearRemoteSecretCache();
+     * ```
+     */
+    clearRemoteSecretCache(options?: RequestOptions): APIPromise<void>;
+    /**
      * Rotates the challenge token for the account
      *
      * @example

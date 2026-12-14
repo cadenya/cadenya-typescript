@@ -269,6 +269,16 @@ export interface AccountInfo {
    *  any servers validating the token before rotating.
    */
   challengeToken: string;
+  /**
+   * The issuer (`iss` claim) of the JWTs Cadenya signs on requests it makes
+   *  for this account, such as fetching a remote secret. Verify it exactly.
+   */
+  signingIssuer: string;
+  /**
+   * The URL of the JSON Web Key Set holding the public keys that verify those
+   *  JWTs. Select the key by the token's `kid` header.
+   */
+  jwksUrl: string;
 }
 
 /**
@@ -1462,6 +1472,13 @@ export interface Capability_TopP {
 }
 
 /**
+ * Response to clearing the remote secret cache. It has no fields; a named
+ *  message leaves room for some later without breaking clients.
+ */
+export interface ClearRemoteSecretCacheResponse {
+}
+
+/**
  * A tool defined by the caller when an objective is created and executed by
  *  the caller. Cadenya stores it as a bare tool in the agent's client tools
  *  tool set and hands each call back over the event stream (a ToolCalled
@@ -2171,6 +2188,9 @@ export type CreateObjectiveRequestSecretSubAgentInheritance = 'SUB_AGENT_INHERIT
 
 export interface CreateObjectiveRequest_Secret {
   name?: string;
+  /**
+   * The secret's value. Set exactly one of value or remote.
+   */
   value?: string;
   /**
    * Whether the sub-agents this objective starts receive a copy of this
@@ -2178,6 +2198,13 @@ export interface CreateObjectiveRequest_Secret {
    *  calls the same way the secret does here.
    */
   subAgentInheritance?: CreateObjectiveRequestSecretSubAgentInheritance;
+  /**
+   * Fetch the value from a URL instead of storing it. Cadenya calls the URL
+   *  when a tool call first reads the secret, not when the objective is
+   *  created. Set exactly one of value or remote. Sub-agents that inherit the
+   *  secret call the same URL.
+   */
+  remote?: RemoteSecretSource;
 }
 
 /**
@@ -2377,13 +2404,17 @@ export type CreateWidgetSessionRequestSecretSubAgentInheritance = 'SUB_AGENT_INH
 /**
  * Secret is a named credential attached to the session — typically a token
  *  the customer's backend minted for the visitor, so the agent acts against
- *  their API as that subject. Values are captured at the boundary, encrypted
- *  at rest, appended to every conversation the session creates (re-synced on
- *  each turn), and never returned by any API. Session secrets take
+ *  their API as that subject. Values are captured at the boundary and
+ *  encrypted at rest; a remote secret keeps only its URL. Secrets are
+ *  appended to every conversation the session creates (re-synced on each
+ *  turn), and a value is never returned by any API. Session secrets take
  *  precedence over workspace and tool-set secrets of the same name.
  */
 export interface CreateWidgetSessionRequest_Secret {
   name?: string;
+  /**
+   * The secret's value. Set exactly one of value or remote.
+   */
   value?: string;
   /**
    * Whether the sub-agents a conversation starts receive a copy of this
@@ -2391,6 +2422,14 @@ export interface CreateWidgetSessionRequest_Secret {
    *  reaches the copies on the conversation's next turn.
    */
   subAgentInheritance?: CreateWidgetSessionRequestSecretSubAgentInheritance;
+  /**
+   * Fetch the value from a URL instead of storing it. Nothing is fetched
+   *  when the session is minted. Each tool call in a conversation the session
+   *  creates fetches it, and the request carries the session's tenant and
+   *  subject, so the URL can return a token for this visitor. Set exactly one
+   *  of value or remote.
+   */
+  remote?: RemoteSecretSource;
 }
 
 export interface CreateWorkspaceRequest {
@@ -4168,6 +4207,10 @@ export interface Objective_Secret {
    *  that objective's own sub-agents.
    */
   subAgentInheritance?: ObjectiveSecretSubAgentInheritance;
+  /**
+   * Set when the secret is fetched from a URL. Its value is never returned.
+   */
+  remote?: RemoteSecretSource;
 }
 
 /**
@@ -4433,6 +4476,22 @@ export interface RejectRevisionRequest {
   id?: string;
 }
 
+/**
+ * RemoteSecretSource backs a secret with an endpoint you host instead of a
+ *  stored value. When a template references the secret, Cadenya sends a signed
+ *  RemoteSecretRequest to `url` and uses the value in your
+ *  RemoteSecretResponse.
+ */
+export interface RemoteSecretSource {
+  /**
+   * The HTTPS endpoint Cadenya sends the request to. Its host must be one of
+   *  the account's trusted endpoints. The URL may not contain credentials, a
+   *  fragment or template syntax. It is returned on reads and kept in
+   *  revisions: put nothing secret in it.
+   */
+  url: string;
+}
+
 export interface RemoveAPIKeyWorkspaceRequest {
   /**
    * The API key to remove the workspace from. Accepts the canonical `apikey_…` form or the `external_id:<value>` form.
@@ -4502,6 +4561,11 @@ export type ResolvedSecretSource = 'RESOLVED_SECRET_SOURCE_UNSPECIFIED' | 'RESOL
 export interface ResolvedSecret {
   key: string;
   source: ResolvedSecretSource;
+  /**
+   * True when the value was fetched from the secret's URL rather than read
+   *  from storage.
+   */
+  remote?: boolean;
 }
 
 /**
@@ -6251,10 +6315,20 @@ export interface ToolSetSecretInfo {
 
 export interface ToolSetSecretSpec {
   /**
-   * The secret value. Required on create. It is write-only: no read returns
-   *  it, and a revision snapshot never holds it.
+   * The secret value. It is write-only: no read returns it, and a revision
+   *  snapshot never holds it. Set this or `remote`, not both; on create one of
+   *  them is required. On update, a non-empty value replaces the stored value
+   *  or the remote source, and an empty value keeps the current source.
    */
   value?: string;
+  /**
+   * Fetch the value from an endpoint you host each time a template needs it,
+   *  instead of storing it. Cadenya POSTs a signed RemoteSecretRequest to the
+   *  URL and uses the value in the RemoteSecretResponse. Set this or `value`,
+   *  not both. Setting it on an update erases the stored value. Reads return
+   *  it.
+   */
+  remote?: RemoteSecretSource;
 }
 
 /**
@@ -6387,10 +6461,16 @@ export interface ToolSetSpec_Secret {
   name: string;
   /**
    * Secret value. Write-only: never returned by any API, so reads list names
-   *  with an empty value. Required for a secret the tool set does not have
-   *  yet; on update, an entry without a value keeps the stored value.
+   *  with an empty value. Set this or `remote`, not both. One of them is
+   *  required for a secret the tool set does not have yet; on update, an
+   *  entry with neither keeps the secret's current source.
    */
   value?: string;
+  /**
+   * Fetch the value from an endpoint you host instead of storing it. See
+   *  WorkspaceSecretSpec.remote. Reads return it.
+   */
+  remote?: RemoteSecretSource;
 }
 
 /**
@@ -7350,9 +7430,10 @@ export interface WidgetSession {
    */
   state: WidgetSessionState;
   /**
-   * Names of the secrets attached to the session. Values are write-only:
-   *  provided at creation, encrypted at rest, and interpolated into tool-call
-   *  headers server-side — never returned by any API.
+   * The secrets attached to the session: each one's name, how far it is passed
+   *  on, and its URL when it is remote. Values are write-only: provided at
+   *  creation, encrypted at rest, and interpolated into tool-call headers
+   *  server-side — never returned by any API.
    */
   secrets: Array<WidgetSession_Secret>;
   /**
@@ -7510,8 +7591,8 @@ export interface WidgetSessionSpec {
 export type WidgetSessionSecretSubAgentInheritance = 'SUB_AGENT_INHERITANCE_NONE' | 'SUB_AGENT_INHERITANCE_DIRECT' | 'SUB_AGENT_INHERITANCE_ALL';
 
 /**
- * Secret is the name-only echo of a secret attached to the session. Values
- *  are never returned.
+ * Secret is the echo of a secret attached to the session: its name, how far
+ *  it is passed on, and its URL when it is remote. Values are never returned.
  */
 export interface WidgetSession_Secret {
   name: string;
@@ -7520,6 +7601,10 @@ export interface WidgetSession_Secret {
    *  conversation the session creates.
    */
   subAgentInheritance?: WidgetSessionSecretSubAgentInheritance;
+  /**
+   * Set when the secret is fetched from a URL. Its value is never returned.
+   */
+  remote?: RemoteSecretSource;
 }
 
 /**
@@ -7626,10 +7711,20 @@ export interface WorkspaceSecretInfo {
 
 export interface WorkspaceSecretSpec {
   /**
-   * The secret value. Required on create. It is write-only: no read returns
-   *  it, and a revision snapshot never holds it.
+   * The secret value. It is write-only: no read returns it, and a revision
+   *  snapshot never holds it. Set this or `remote`, not both; on create one of
+   *  them is required. On update, a non-empty value replaces the stored value
+   *  or the remote source, and an empty value keeps the current source.
    */
   value?: string;
+  /**
+   * Fetch the value from an endpoint you host each time a template needs it,
+   *  instead of storing it. Cadenya POSTs a signed RemoteSecretRequest to the
+   *  URL and uses the value in the RemoteSecretResponse. Set this or `value`,
+   *  not both. Setting it on an update erases the stored value. Reads return
+   *  it.
+   */
+  remote?: RemoteSecretSource;
 }
 
 export interface WorkspaceSpec {
@@ -7667,6 +7762,83 @@ export interface ObjectiveEventWebhookData {
    * The webhook data payload with flat top-level keys for agent, variation, objective, and event.
    */
   data: ObjectiveEventWebhookDataData;
+}
+
+/**
+ * RemoteSecretRequest is the JSON body Cadenya POSTs to a remote secret's
+ *  URL. The request carries a bearer JWT signed with the account's signing
+ *  key; its `body_sha256` claim is the SHA-256 of this body as sent. Fields
+ *  may be added over time: ignore the ones you do not know.
+ */
+export type RemoteSecretRequest =
+  | RemoteSecretRequest_Objective
+  | RemoteSecretRequest_ToolSet;
+
+/**
+ * Secret identifies the secret being resolved.
+ */
+export interface RemoteSecretRequest_Secret {
+  /**
+   * The name templates reference, as in {{ secrets.KEY }}. Upper case.
+   */
+  key: string;
+}
+
+/**
+ * The secret is being resolved for a tool set inside an objective.
+ */
+export interface RemoteSecretRequest_ObjectiveContext {
+  /**
+   * The objective.
+   */
+  metadata: OperationMetadata;
+  /**
+   * The objective's tenant. Unset when the objective has no tenant.
+   */
+  tenant?: ResourceMetadata;
+  /**
+   * The objective's subject. Unset when the objective has no subject.
+   */
+  subject?: ResourceMetadata;
+  /**
+   * The tool set the secret is resolved for.
+   */
+  toolSet: ResourceMetadata;
+  /**
+   * The tool being called. Unset when the secret is resolved for the tool
+   *  set as a whole, such as loading its tools or fetching a skill file
+   *  during an objective.
+   */
+  tool?: ResourceMetadata;
+}
+
+/**
+ * The secret is being resolved for a tool set outside any objective, such
+ *  as a tool sync, a preview, or validation on create or update.
+ */
+export interface RemoteSecretRequest_ToolSetContext {
+  /**
+   * The tool set. `id` is empty while a tool set is validated on create,
+   *  and while an unsaved draft is previewed.
+   */
+  metadata: ResourceMetadata;
+}
+
+/**
+ * RemoteSecretResponse is the JSON body your endpoint returns with HTTP 200.
+ *  Unknown fields are ignored. The body may be at most 64 KiB.
+ */
+export interface RemoteSecretResponse {
+  /**
+   * The secret value.
+   */
+  value: string;
+  /**
+   * How long Cadenya may keep the value, in seconds. Unset or 0 means the
+   *  value is used once and not kept. Values above 86400 (24 hours) are
+   *  treated as 86400.
+   */
+  cacheTtl?: number;
 }
 
 export interface VariationAssignment_ToolId {
@@ -7714,6 +7886,40 @@ export interface ObjectiveToolCallResult_ContentBlock_Image {
 export interface ObjectiveToolCallResult_ContentBlock_Audio {
   type: 'audio';
   audio: ObjectiveToolCallResult_AudioBlock;
+}
+
+export interface RemoteSecretRequest_Objective {
+  type: 'objective';
+  objective: RemoteSecretRequest_ObjectiveContext;
+  /**
+   * The secret being resolved.
+   */
+  secret: RemoteSecretRequest_Secret;
+  /**
+   * True when Cadenya is checking configuration that has not been saved:
+   *  validating a tool set on create or update, or previewing an unsaved
+   *  draft. Return a working value anyway, because Cadenya uses it to connect
+   *  to your tool server. Use the flag for logging, or to issue a
+   *  shorter-lived credential.
+   */
+  validating: boolean;
+}
+
+export interface RemoteSecretRequest_ToolSet {
+  type: 'toolSet';
+  toolSet: RemoteSecretRequest_ToolSetContext;
+  /**
+   * The secret being resolved.
+   */
+  secret: RemoteSecretRequest_Secret;
+  /**
+   * True when Cadenya is checking configuration that has not been saved:
+   *  validating a tool set on create or update, or previewing an unsaved
+   *  draft. Return a working value anyway, because Cadenya uses it to connect
+   *  to your tool server. Use the flag for logging, or to issue a
+   *  shorter-lived credential.
+   */
+  validating: boolean;
 }
 
 export interface ToolSetEventData_SyncStarted {

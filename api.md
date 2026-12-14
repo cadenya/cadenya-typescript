@@ -11,6 +11,11 @@ Retrieves the current account for the token accessing the API
 ```ts
 client.accounts.retrieve(options?: RequestOptions): APIPromise<Account>
 ```
+Clears cached remote secret values for the account
+
+```ts
+client.accounts.clearRemoteSecretCache(options?: RequestOptions): APIPromise<void>
+```
 Rotates the challenge token for the account
 
 ```ts
