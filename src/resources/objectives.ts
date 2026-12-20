@@ -3,7 +3,7 @@
 import { HttpClient, RequestOptions, RequestSpec, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { Stream } from '../core/sse.js';
-import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, ListObjectiveContextWindowsResponse, ListObjectiveElicitationsResponse, ListObjectiveEventsResponse, ListObjectiveFeedbackResponse, ListObjectiveQueuedActionsResponse, ListObjectiveSkillsResponse, ListObjectiveToolCallsResponse, ListObjectiveToolsResponse, ListObjectivesResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
+import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, ListObjectiveContextWindowsResponse, ListObjectiveElicitationsResponse, ListObjectiveEventsResponse, ListObjectiveFeedbackResponse, ListObjectiveQueuedActionsResponse, ListObjectiveSkillsResponse, ListObjectiveToolCallsResponse, ListObjectiveToolsResponse, ListObjectivesResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion, TracingContext } from '../types.js';
 import { wireObjectiveEpisodicConfig } from '../types.js';
 
 export interface ObjectiveListParams {
@@ -174,6 +174,13 @@ export interface ObjectiveCreateParams {
    *  first_user_message_data is never passed on.
    */
   subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance2;
+  /**
+   * The caller's trace context. When the workspace exports telemetry, each
+   *  iteration's trace links to the caller's span, so the objective can be
+   *  found from the trace that started it. Trace headers on the request
+   *  itself are ignored: pass the context here.
+   */
+  tracingContext?: TracingContext;
 }
 
 export interface ObjectiveRetrieveParams {
@@ -652,6 +659,13 @@ export interface ObjectiveCreateAndStreamParams {
    */
   subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance2;
   /**
+   * The caller's trace context. When the workspace exports telemetry, each
+   *  iteration's trace links to the caller's span, so the objective can be
+   *  found from the trace that started it. Trace headers on the request
+   *  itself are ignored: pass the context here.
+   */
+  tracingContext?: TracingContext;
+  /**
    * Also stream transient assistantMessageDelta and reasoningDelta events:
    *  text fragments as the model generates them, ahead of the durable
    *  assistantMessage and reasoning events. Off by default. Applies only to
@@ -694,7 +708,7 @@ export class Objectives {
     return this._client.requestAPI<Objective>(() => {
       const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
       if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance } };
+      return { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance, tracingContext: params.tracingContext } };
     }, options);
   }
 
@@ -1123,7 +1137,7 @@ export class Objectives {
   async createAndStream(params: ObjectiveCreateAndStreamParams, options?: RequestOptions): Promise<Stream<CreateAndStreamObjectiveResponse>> {
     const workspaceId = String(params.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
-    const _spec: RequestSpec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance, includeDeltas: params.includeDeltas }, stream: true };
+    const _spec: RequestSpec = { method: 'POST', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives:stream`, body: { agentId: params.agentId, variationId: params.variationId, metadata: params.metadata, systemPromptData: params.systemPromptData, firstUserMessage: params.firstUserMessage, secrets: params.secrets, memoryCascade: params.memoryCascade, firstUserMessageData: params.firstUserMessageData, episodicMemory: wireObjectiveEpisodicConfig(params.episodicMemory), tenant: params.tenant, subject: params.subject, pinnedParameters: params.pinnedParameters, clientTools: params.clientTools, systemPrompt: params.systemPrompt, subAgentInheritance: params.subAgentInheritance, tracingContext: params.tracingContext, includeDeltas: params.includeDeltas }, stream: true };
     const response = await this._client.rawRequest(_spec, options);
     return new Stream<CreateAndStreamObjectiveResponse>(response, options?.signal, options?.lastEventId, ['ping', 'open'], options?.reconnect === false ? undefined : (lastEventId, signal) => this._client.rawRequest(_spec, { ...options, lastEventId, signal }));
   }

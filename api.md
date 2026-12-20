@@ -713,6 +713,49 @@ Search for tools or tool sets
 client.toolSearch.searchOrSets(params: ToolSearchSearchOrSetsParams, options?: RequestOptions): APIPromise<SearchToolsOrToolSetsResponse>
 ```
 
+## telemetryDestinations
+
+List telemetry destinations
+
+```ts
+client.telemetryDestinations.list(params?: TelemetryDestinationListParams, options?: RequestOptions): Promise<Page<TelemetryDestination>>
+```
+Create a telemetry destination
+
+```ts
+client.telemetryDestinations.create(params: TelemetryDestinationCreateParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Get a telemetry destination
+
+```ts
+client.telemetryDestinations.retrieve(id: string, params?: TelemetryDestinationRetrieveParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Delete a telemetry destination
+
+```ts
+client.telemetryDestinations.delete(id: string, params?: TelemetryDestinationDeleteParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Update a telemetry destination
+
+```ts
+client.telemetryDestinations.update(id: string, params?: TelemetryDestinationUpdateParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Disable a telemetry destination
+
+```ts
+client.telemetryDestinations.disable(id: string, params?: TelemetryDestinationDisableParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Enable a telemetry destination
+
+```ts
+client.telemetryDestinations.enable(id: string, params?: TelemetryDestinationEnableParams, options?: RequestOptions): APIPromise<TelemetryDestination>
+```
+Test a telemetry destination
+
+```ts
+client.telemetryDestinations.test(params: TelemetryDestinationTestParams, options?: RequestOptions): APIPromise<TestTelemetryDestinationResponse>
+```
+
 ## tenants
 
 List tenants

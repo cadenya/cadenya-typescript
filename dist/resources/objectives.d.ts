@@ -1,7 +1,7 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
 import { Stream } from '../core/sse.js';
-import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion } from '../types.js';
+import type { AgentVariationSpec_CompactionConfig, ClientTools, ContinueObjectiveResponse, CreateAndStreamObjectiveRequestSubAgentInheritance2, CreateAndStreamObjectiveRequest_Metadata, CreateAndStreamObjectiveResponse, CreateObjectiveRequestSubAgentInheritance2, CreateObjectiveRequest_Secret, CreateOperationMetadata, GetObjectiveDiagnosticsResponse, MemoryReference, Objective, ObjectiveContextWindow, ObjectiveElicitation, ObjectiveEpisodicConfigParam, ObjectiveEvent, ObjectiveFeedback, ObjectiveFeedbackData, ObjectiveQueuedAction, ObjectiveServiceListObjectiveElicitationsState, ObjectiveServiceListObjectiveQueuedActionsState, ObjectiveServiceListObjectiveToolCallsExecutionStatus, ObjectiveServiceListObjectiveToolCallsStatus, ObjectiveServiceListObjectivesState, ObjectiveSkill, ObjectiveSkillDetail, ObjectiveTool, ObjectiveToolCall, ObjectiveToolCallWithResult, RespondToObjectiveElicitationRequestAction2, SetToolCallContentRequest_ContentBlock, SubjectAssertion, TenantAssertion, TracingContext } from '../types.js';
 export interface ObjectiveListParams {
     /**
      * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
@@ -169,6 +169,13 @@ export interface ObjectiveCreateParams {
      *  first_user_message_data is never passed on.
      */
     subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance2;
+    /**
+     * The caller's trace context. When the workspace exports telemetry, each
+     *  iteration's trace links to the caller's span, so the objective can be
+     *  found from the trace that started it. Trace headers on the request
+     *  itself are ignored: pass the context here.
+     */
+    tracingContext?: TracingContext;
 }
 export interface ObjectiveRetrieveParams {
     /**
@@ -621,6 +628,13 @@ export interface ObjectiveCreateAndStreamParams {
      *  first_user_message_data is never passed on.
      */
     subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance2;
+    /**
+     * The caller's trace context. When the workspace exports telemetry, each
+     *  iteration's trace links to the caller's span, so the objective can be
+     *  found from the trace that started it. Trace headers on the request
+     *  itself are ignored: pass the context here.
+     */
+    tracingContext?: TracingContext;
     /**
      * Also stream transient assistantMessageDelta and reasoningDelta events:
      *  text fragments as the model generates them, ahead of the durable

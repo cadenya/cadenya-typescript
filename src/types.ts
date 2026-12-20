@@ -841,6 +841,29 @@ export interface AgentSpec {
    *    other layers, including that keyless one, still load beneath it.
    */
   alwaysIncludeSubjectMemories?: boolean;
+  /**
+   * What this agent's objectives send to the workspace's telemetry
+   *  destinations. An objective keeps the setting its agent had when the
+   *  objective was created.
+   */
+  telemetry?: AgentTelemetryConfig;
+}
+
+/**
+ * How much content spans carry. Defaults to CONTENT_CAPTURE_METADATA.
+ */
+export type AgentTelemetryConfigContentCapture = 'CONTENT_CAPTURE_UNSPECIFIED' | 'CONTENT_CAPTURE_NONE' | 'CONTENT_CAPTURE_METADATA' | 'CONTENT_CAPTURE_FULL';
+
+/**
+ * AgentTelemetryConfig controls what an agent's objectives send to telemetry
+ *  destinations. It is set on the agent, not on a variation, so an experiment
+ *  with a variation cannot change what leaves Cadenya.
+ */
+export interface AgentTelemetryConfig {
+  /**
+   * How much content spans carry. Defaults to CONTENT_CAPTURE_METADATA.
+   */
+  contentCapture?: AgentTelemetryConfigContentCapture;
 }
 
 /**
@@ -1963,6 +1986,13 @@ export interface CreateAndStreamObjectiveRequest {
    */
   subAgentInheritance?: CreateAndStreamObjectiveRequestSubAgentInheritance;
   /**
+   * The caller's trace context. When the workspace exports telemetry, each
+   *  iteration's trace links to the caller's span, so the objective can be
+   *  found from the trace that started it. Trace headers on the request
+   *  itself are ignored: pass the context here.
+   */
+  tracingContext?: TracingContext;
+  /**
    * Also stream transient assistantMessageDelta and reasoningDelta events:
    *  text fragments as the model generates them, ahead of the durable
    *  assistantMessage and reasoning events. Off by default. Applies only to
@@ -2177,6 +2207,13 @@ export interface CreateObjectiveRequest {
    *  first_user_message_data is never passed on.
    */
   subAgentInheritance?: CreateObjectiveRequestSubAgentInheritance;
+  /**
+   * The caller's trace context. When the workspace exports telemetry, each
+   *  iteration's trace links to the caller's span, so the objective can be
+   *  found from the trace that started it. Trace headers on the request
+   *  itself are ignored: pass the context here.
+   */
+  tracingContext?: TracingContext;
 }
 
 /**
@@ -2276,6 +2313,15 @@ export interface CreateRevisionRequest {
    *  approval writes; its ID, timestamps and lifecycle state are ignored.
    */
   snapshot: RevisionSnapshot;
+}
+
+export interface CreateTelemetryDestinationRequest {
+  /**
+   * The workspace that will own the destination.
+   */
+  workspaceId?: string;
+  metadata: CreateResourceMetadata;
+  spec: TelemetryDestinationSpec;
 }
 
 export interface CreateToolRequest {
@@ -2544,6 +2590,17 @@ export interface DisableModelRequest {
   id?: string;
 }
 
+export interface DisableTelemetryDestinationRequest {
+  /**
+   * The workspace the destination belongs to.
+   */
+  workspaceId?: string;
+  /**
+   * The destination to disable.
+   */
+  id?: string;
+}
+
 export interface EnableAPIKeyRequest {
   /**
    * The API key to enable. Accepts the canonical `apikey_…` form or the `external_id:<value>` form.
@@ -2563,6 +2620,37 @@ export interface EnableModelRequest {
    * Model ID
    */
   id?: string;
+}
+
+export interface EnableTelemetryDestinationRequest {
+  /**
+   * The workspace the destination belongs to.
+   */
+  workspaceId?: string;
+  /**
+   * The destination to enable.
+   */
+  id?: string;
+}
+
+/**
+ * FeedbackSubmitted reports that feedback was submitted for the objective. It
+ *  is not part of the conversation: the model is never shown it. It can arrive
+ *  long after the objective finished.
+ */
+export interface FeedbackSubmitted {
+  /**
+   * The feedback that was submitted.
+   */
+  feedbackId: string;
+  /**
+   * The score, from -1.0 (worst) through 0.0 (neutral) to 1.0 (best).
+   */
+  score: number;
+  /**
+   * The comment given with the score, if any.
+   */
+  comment?: string;
 }
 
 export interface GetObjectiveDiagnosticsResponse {
@@ -2753,6 +2841,11 @@ export interface ListRevisionsResponse {
    * Revisions without their snapshots.
    */
   items: Array<Revision>;
+  pagination?: Page;
+}
+
+export interface ListTelemetryDestinationsResponse {
+  items: Array<TelemetryDestination>;
   pagination?: Page;
 }
 
@@ -3424,6 +3517,16 @@ export interface Objective {
    *  whose body is this objective's system prompt.
    */
   spawningSkillId?: string;
+  /**
+   * Set on a sub-agent: the parent objective's tool call that started it.
+   *  It matches tool_call_id on the parent's SubAgentSpawned event.
+   */
+  parentToolCallId?: string;
+  /**
+   * The caller's trace context the objective was created with. A sub-agent
+   *  carries its root objective's.
+   */
+  tracingContext?: TracingContext;
 }
 
 /**
@@ -3696,7 +3799,8 @@ export type ObjectiveEventData =
   | ObjectiveEventData_ToolElicitationResponded
   | ObjectiveEventData_ToolTaskStarted
   | ObjectiveEventData_ToolTaskFinished
-  | ObjectiveEventData_SkillInvoked;
+  | ObjectiveEventData_SkillInvoked
+  | ObjectiveEventData_FeedbackSubmitted;
 
 export interface ObjectiveEventInfo {
   objective?: OperationMetadata;
@@ -4870,7 +4974,8 @@ export type RevisionSnapshot =
   | RevisionSnapshot_Widget
   | RevisionSnapshot_AgentPool
   | RevisionSnapshot_AgentSchedule
-  | RevisionSnapshot_Model;
+  | RevisionSnapshot_Model
+  | RevisionSnapshot_TelemetryDestination;
 
 /**
  * Revoke widget session request.
@@ -5125,6 +5230,12 @@ export interface SubAgentSpawned {
    *  called as an assigned agent. Its name is the skill's key.
    */
   objectiveSkill?: BareMetadata;
+  /**
+   * The ID of the tool call record that started the sub-agent. Matches
+   *  tool_call_id on the call's ToolCalled and ToolResult events, and
+   *  parent_tool_call_id on the sub-agent's objective.
+   */
+  toolCallId?: string;
 }
 
 export type SubAgentUpdatedStatus = 'STATUS_UNSPECIFIED' | 'STATUS_PENDING' | 'STATUS_RUNNING' | 'STATUS_COMPLETED' | 'STATUS_FAILED' | 'STATUS_CANCELLED' | 'STATUS_WAITING' | 'STATUS_TIMED_OUT';
@@ -5321,6 +5432,128 @@ export interface SyncToolSetRequest {
 }
 
 /**
+ * The destination's lifecycle state. Output only. Destinations are created
+ *  STATE_ENABLED; use the :enable and :disable actions to change it. Deleting
+ *  a destination archives it.
+ */
+export type TelemetryDestinationState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' | 'STATE_DISABLED' | 'STATE_ARCHIVED';
+
+/**
+ * A TelemetryDestination is an OpenTelemetry (OTLP/HTTP) traces endpoint that
+ *  receives a workspace's objective traces. Each completed iteration of an
+ *  objective is sent as one trace to every enabled destination in its
+ *  workspace.
+ */
+export interface TelemetryDestination {
+  metadata: ResourceMetadata;
+  spec: TelemetryDestinationSpec;
+  /**
+   * Details the server derives. Output only.
+   */
+  info?: TelemetryDestinationInfo;
+  /**
+   * The destination's lifecycle state. Output only. Destinations are created
+   *  STATE_ENABLED; use the :enable and :disable actions to change it. Deleting
+   *  a destination archives it.
+   */
+  state: TelemetryDestinationState;
+}
+
+/**
+ * TelemetryDestinationInfo holds the details the server derives.
+ */
+export interface TelemetryDestinationInfo {
+  /**
+   * The profile that created the destination.
+   */
+  createdBy?: Profile;
+  /**
+   * When a trace was last delivered. Unset until the first delivery.
+   */
+  lastSuccessAt?: string;
+  /**
+   * When a delivery last failed. Unset if none has.
+   */
+  lastFailureAt?: string;
+  /**
+   * Why the last failed delivery failed: the endpoint's host and its answer,
+   *  such as `api.honeycomb.io answered 401`. It never holds a header value or
+   *  a response body.
+   */
+  lastError?: string;
+  /**
+   * How many deliveries have failed in a row. Zero once one succeeds.
+   */
+  consecutiveFailures?: number;
+  /**
+   * How many spans the endpoint accepted the request for but reported it
+   *  rejected, in total (an OTLP partial success).
+   */
+  rejectedSpans?: string;
+}
+
+/**
+ * The attribute conventions spans are written in. Defaults to
+ *  ATTRIBUTE_CONVENTION_GEN_AI.
+ */
+export type TelemetryDestinationSpecConvention = 'ATTRIBUTE_CONVENTION_UNSPECIFIED' | 'ATTRIBUTE_CONVENTION_GEN_AI' | 'ATTRIBUTE_CONVENTION_OPENINFERENCE';
+
+/**
+ * TelemetryDestinationSpec says where traces are sent and how.
+ */
+export interface TelemetryDestinationSpec {
+  /**
+   * The full OTLP/HTTP traces URL, including its path, such as
+   *  `https://api.honeycomb.io/v1/traces`. Nothing is appended to it. It must
+   *  use https, carry no credentials or fragment, and its host must be one of
+   *  the account's trusted endpoints.
+   */
+  tracesEndpoint: string;
+  /**
+   * Headers sent with every export request, such as an API key. Values are
+   *  templates: reference a workspace secret with `{{ secrets.NAME }}`, and
+   *  build Basic credentials with the `base64_encode` filter, such as
+   *  `Basic {{ secrets.PUBLIC_KEY | append: ":" | append: secrets.SECRET_KEY | base64_encode }}`.
+   *  Reads return the templates, never the resolved values.
+   */
+  headers?: Record<string, string>;
+  /**
+   * OpenTelemetry resource attributes added to every export, such as
+   *  `service.name` or a provider's project attribute. Values are sent as
+   *  written; they are not templates.
+   */
+  resourceAttributes?: Record<string, string>;
+  /**
+   * The attribute conventions spans are written in. Defaults to
+   *  ATTRIBUTE_CONVENTION_GEN_AI.
+   */
+  convention?: TelemetryDestinationSpecConvention;
+  /**
+   * The fraction of conversations sent, greater than 0 and at most 1.
+   *  Unset sends every conversation. A conversation is an objective and its
+   *  sub-agents: it is sent whole or not at all.
+   */
+  sampleRatio?: number;
+  /**
+   * Send request bodies uncompressed. By default they are gzipped, which
+   *  every provider tested accepts except Arize.
+   */
+  disableCompression?: boolean;
+  /**
+   * Attributes added to every span this destination receives, for receivers
+   *  that group or route by a span attribute of their own. Values are
+   *  templates rendered for the span's objective: `{{ objective.id }}`,
+   *  `{{ objective.external_id }}`, `{{ objective.root_id }}`,
+   *  `{{ objective.parent_id }}` and `{{ objective.labels.NAME }}`. Braintrust,
+   *  for example, groups an objective's traces into one conversation by
+   *  `braintrust.metadata.conversation_id` set to `{{ objective.id }}`. They
+   *  cannot read secrets: an attribute is data the receiver stores. An
+   *  attribute that renders empty is left off.
+   */
+  spanAttributes?: Record<string, string>;
+}
+
+/**
  * Claim state. PENDING while the claimant's account is set up, then
  *  CLAIMED.
  */
@@ -5433,6 +5666,47 @@ export interface TenantReference {
    * Human-readable name of the tenant, when one has been asserted.
    */
   name?: string;
+}
+
+export interface TestTelemetryDestinationRequest {
+  /**
+   * The workspace whose secrets and trusted endpoints the test uses.
+   */
+  workspaceId?: string;
+  /**
+   * The configuration to test. It does not have to be saved: send the spec
+   *  as it would be created or updated.
+   */
+  spec: TelemetryDestinationSpec;
+}
+
+/**
+ * The outcome of a test. A destination that refuses the test span is a
+ *  result, not an error: read `success` and `error`.
+ */
+export interface TestTelemetryDestinationResponse {
+  /**
+   * Whether the endpoint accepted the test span.
+   */
+  success: boolean;
+  /**
+   * The endpoint's HTTP status. Zero when it gave no answer.
+   */
+  statusCode?: number;
+  /**
+   * How long the request took.
+   */
+  latency?: string;
+  /**
+   * Why the test failed, such as `api.honeycomb.io answered 401`. Empty on
+   *  success.
+   */
+  error?: string;
+  /**
+   * How many spans the endpoint reported it rejected while accepting the
+   *  request.
+   */
+  rejectedSpans?: string;
 }
 
 /**
@@ -6600,6 +6874,25 @@ export interface ToolWidgetArgumentExposure {
 }
 
 /**
+ * TracingContext carries a W3C Trace Context. The field names match the
+ *  header names, so an OpenTelemetry propagator can inject into it directly.
+ */
+export interface TracingContext {
+  /**
+   * The W3C traceparent header value: version, trace ID, span ID and flags.
+   */
+  traceparent?: string;
+  /**
+   * The W3C tracestate header value. Passed along unchanged on the link.
+   */
+  tracestate?: string;
+  /**
+   * The W3C baggage header value. Stored with the objective.
+   */
+  baggage?: string;
+}
+
+/**
  * A host that tool sets in the account may send requests to.
  * 
  *  Tool sets attach their configured credentials, such as secrets rendered
@@ -7016,6 +7309,23 @@ export interface UpdateResourceMetadata {
   labels?: Record<string, string>;
 }
 
+export interface UpdateTelemetryDestinationRequest {
+  /**
+   * The workspace the destination belongs to.
+   */
+  workspaceId?: string;
+  /**
+   * The destination to update.
+   */
+  id?: string;
+  metadata?: UpdateResourceMetadata;
+  spec?: TelemetryDestinationSpec;
+  /**
+   * Fields to update.
+   */
+  updateMask?: string;
+}
+
 export interface UpdateToolRequest {
   /**
    * Workspace ID.
@@ -7301,7 +7611,7 @@ export type WebhookDeliveryDataStatus = 'WEBHOOK_DELIVERY_STATUS_UNSPECIFIED' | 
 /**
  * The type of objective event that triggered this webhook delivery
  */
-export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED';
+export type WebhookDeliveryDataEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED' | 'OBJECTIVE_EVENT_TYPE_FEEDBACK_SUBMITTED';
 
 export interface WebhookDeliveryData {
   /**
@@ -7772,7 +8082,8 @@ export interface ObjectiveEventWebhookData {
  */
 export type RemoteSecretRequest =
   | RemoteSecretRequest_Objective
-  | RemoteSecretRequest_ToolSet;
+  | RemoteSecretRequest_ToolSet
+  | RemoteSecretRequest_TelemetryDestination;
 
 /**
  * Secret identifies the secret being resolved.
@@ -7820,6 +8131,17 @@ export interface RemoteSecretRequest_ToolSetContext {
   /**
    * The tool set. `id` is empty while a tool set is validated on create,
    *  and while an unsaved draft is previewed.
+   */
+  metadata: ResourceMetadata;
+}
+
+/**
+ * The secret is being resolved for a telemetry destination: a header sent
+ *  with an export of objective traces to it.
+ */
+export interface RemoteSecretRequest_TelemetryDestinationContext {
+  /**
+   * The telemetry destination.
    */
   metadata: ResourceMetadata;
 }
@@ -7908,6 +8230,23 @@ export interface RemoteSecretRequest_Objective {
 export interface RemoteSecretRequest_ToolSet {
   type: 'toolSet';
   toolSet: RemoteSecretRequest_ToolSetContext;
+  /**
+   * The secret being resolved.
+   */
+  secret: RemoteSecretRequest_Secret;
+  /**
+   * True when Cadenya is checking configuration that has not been saved:
+   *  validating a tool set on create or update, or previewing an unsaved
+   *  draft. Return a working value anyway, because Cadenya uses it to connect
+   *  to your tool server. Use the flag for logging, or to issue a
+   *  shorter-lived credential.
+   */
+  validating: boolean;
+}
+
+export interface RemoteSecretRequest_TelemetryDestination {
+  type: 'telemetryDestination';
+  telemetryDestination: RemoteSecretRequest_TelemetryDestinationContext;
   /**
    * The secret being resolved.
    */
@@ -8266,6 +8605,11 @@ export interface ObjectiveEventData_ToolTaskFinished {
 export interface ObjectiveEventData_SkillInvoked {
   type: 'skillInvoked';
   skillInvoked: SkillInvoked;
+}
+
+export interface ObjectiveEventData_FeedbackSubmitted {
+  type: 'feedbackSubmitted';
+  feedbackSubmitted: FeedbackSubmitted;
 }
 
 export interface CallableTool_Tool {
@@ -8798,6 +9142,11 @@ export interface RevisionSnapshot_Model {
   model: Model;
 }
 
+export interface RevisionSnapshot_TelemetryDestination {
+  type: 'telemetryDestination';
+  telemetryDestination: TelemetryDestination;
+}
+
 /**
  * TOKEN_EXPIRED identifies access-token expiry beyond the 60-second clock-skew tolerance. That token cannot renew; use already-installed newer credentials or require explicit app reauthentication. SESSION_* reasons are terminal. Never infer renewability from HTTP status alone.
  */
@@ -8835,7 +9184,7 @@ export type AddAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFI
  */
 export type UpdateAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
 
-export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED';
+export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED' | 'OBJECTIVE_EVENT_TYPE_FEEDBACK_SUBMITTED';
 
 export type ModelServiceListModelsState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' | 'STATE_DISABLED';
 
@@ -8881,6 +9230,8 @@ export type CreateAndStreamObjectiveRequestSubAgentInheritance2 = 'SUB_AGENT_INH
 export type RevisionServiceListRevisionsAction = 'REVISION_ACTION_UNSPECIFIED' | 'REVISION_ACTION_CREATE' | 'REVISION_ACTION_UPDATE' | 'REVISION_ACTION_DELETE' | 'REVISION_ACTION_STATE_CHANGE' | 'REVISION_ACTION_RESTORE' | 'REVISION_ACTION_APPROVE' | 'REVISION_ACTION_BASELINE';
 
 export type RevisionServiceListRevisionsState = 'STATE_UNSPECIFIED' | 'STATE_APPLIED' | 'STATE_PROPOSED' | 'STATE_APPROVED' | 'STATE_REJECTED';
+
+export type TelemetryDestinationServiceListTelemetryDestinationsState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' | 'STATE_DISABLED' | 'STATE_ARCHIVED';
 
 export type ToolServiceListToolSetsState = 'STATE_UNSPECIFIED' | 'STATE_ACTIVE' | 'STATE_ARCHIVED';
 
@@ -9147,12 +9498,20 @@ export interface ResourceMetadataParam {
   labels: Record<string, string>;
 }
 
-export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam;
+export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam | RevisionSnapshot_TelemetryDestinationParam;
 
 export interface SkillResourceParam {
 }
 
 export interface SubjectReferenceParam {
+}
+
+export interface TelemetryDestinationParam {
+  metadata: ResourceMetadataParam;
+  spec: TelemetryDestinationSpec;
+}
+
+export interface TelemetryDestinationInfoParam {
 }
 
 export interface TenantReferenceParam {
@@ -9429,6 +9788,11 @@ export interface RevisionSnapshot_ModelParam {
   model: ModelParam;
 }
 
+export interface RevisionSnapshot_TelemetryDestinationParam {
+  type: 'telemetryDestination';
+  telemetryDestination: TelemetryDestinationParam;
+}
+
 
 // ---- request wire projections (strip readOnly at runtime) ----
 
@@ -9690,6 +10054,7 @@ export function wireRevisionSnapshot(value: RevisionSnapshotParam | null | undef
     case "agentPool": return wireRevisionSnapshot_AgentPool((value as never));
     case "agentSchedule": return wireRevisionSnapshot_AgentSchedule((value as never));
     case "model": return wireRevisionSnapshot_Model((value as never));
+    case "telemetryDestination": return wireRevisionSnapshot_TelemetryDestination((value as never));
     default: return value;
   }
 }
@@ -9701,6 +10066,20 @@ export function wireSkillResource(value: SkillResourceParam | null | undefined):
 }
 
 export function wireSubjectReference(value: SubjectReferenceParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  return out;
+}
+
+export function wireTelemetryDestination(value: TelemetryDestinationParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.metadata !== undefined) out["metadata"] = wireResourceMetadata(value.metadata);
+  if (value.spec !== undefined) out["spec"] = value.spec;
+  return out;
+}
+
+export function wireTelemetryDestinationInfo(value: TelemetryDestinationInfoParam | null | undefined): unknown {
   if (value == null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
   return out;
@@ -10032,6 +10411,14 @@ export function wireRevisionSnapshot_Model(value: RevisionSnapshot_ModelParam | 
   const out: Record<string, unknown> = {};
   if (value.type !== undefined) out["type"] = value.type;
   if (value.model !== undefined) out["model"] = wireModel(value.model);
+  return out;
+}
+
+export function wireRevisionSnapshot_TelemetryDestination(value: RevisionSnapshot_TelemetryDestinationParam | null | undefined): unknown {
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  if (value.type !== undefined) out["type"] = value.type;
+  if (value.telemetryDestination !== undefined) out["telemetryDestination"] = wireTelemetryDestination(value.telemetryDestination);
   return out;
 }
 
