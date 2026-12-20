@@ -305,6 +305,7 @@ export function wireRevisionSnapshot(value) {
         case "agentPool": return wireRevisionSnapshot_AgentPool(value);
         case "agentSchedule": return wireRevisionSnapshot_AgentSchedule(value);
         case "model": return wireRevisionSnapshot_Model(value);
+        case "telemetryDestination": return wireRevisionSnapshot_TelemetryDestination(value);
         default: return value;
     }
 }
@@ -315,6 +316,22 @@ export function wireSkillResource(value) {
     return out;
 }
 export function wireSubjectReference(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    return out;
+}
+export function wireTelemetryDestination(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    return out;
+}
+export function wireTelemetryDestinationInfo(value) {
     if (value == null || typeof value !== 'object')
         return value;
     const out = {};
@@ -728,6 +745,16 @@ export function wireRevisionSnapshot_Model(value) {
         out["type"] = value.type;
     if (value.model !== undefined)
         out["model"] = wireModel(value.model);
+    return out;
+}
+export function wireRevisionSnapshot_TelemetryDestination(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.telemetryDestination !== undefined)
+        out["telemetryDestination"] = wireTelemetryDestination(value.telemetryDestination);
     return out;
 }
 //# sourceMappingURL=types.js.map

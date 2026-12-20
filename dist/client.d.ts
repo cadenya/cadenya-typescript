@@ -14,6 +14,7 @@ import { MemoryLayers } from './resources/memory-layers.js';
 import { Objectives } from './resources/objectives.js';
 import { Revisions } from './resources/revisions.js';
 import { ToolSearch } from './resources/tool-search.js';
+import { TelemetryDestinations } from './resources/telemetry-destinations.js';
 import { Tenants } from './resources/tenants.js';
 import { ToolSets } from './resources/tool-sets.js';
 import { Uploads } from './resources/uploads.js';
@@ -62,6 +63,7 @@ export declare class Cadenya {
     readonly objectives: Objectives;
     readonly revisions: Revisions;
     readonly toolSearch: ToolSearch;
+    readonly telemetryDestinations: TelemetryDestinations;
     readonly tenants: Tenants;
     readonly toolSets: ToolSets;
     readonly uploads: Uploads;
