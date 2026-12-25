@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/cadenya/cadenya-typescript/compare/v1.15.0...v1.16.0) (2026-12-25)
+
+
+### Features
+
+* add schedule completion notifications and workspace members ([4b0c478](https://github.com/cadenya/cadenya-typescript/commit/4b0c4781c9dd5ca1bda680ab5770d7357c2b0e52))
+
 ## [1.15.0](https://github.com/cadenya/cadenya-typescript/compare/v1.14.0...v1.15.0) (2026-12-20)
 
 
