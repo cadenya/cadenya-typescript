@@ -92,6 +92,11 @@ export interface WorkspaceAdminListMembersParams {
      * Pagination cursor from previous response
      */
     cursor?: string;
+    /**
+     * Free-form search over member name and email. Case-insensitive substring
+     *  match; empty returns all members.
+     */
+    query?: string;
 }
 export interface WorkspaceAdminAddMemberParams {
     /**

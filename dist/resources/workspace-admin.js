@@ -115,7 +115,7 @@ export class WorkspaceAdmin {
         if (workspaceId === undefined)
             throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
         const _base = snapshotParams(params);
-        const response = await this._client.request({ method: 'GET', path: `/v1/account/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor } }, options);
+        const response = await this._client.request({ method: 'GET', path: `/v1/account/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query } }, options);
         return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listMembers({ ..._base, cursor: cursor }, options));
     }
     /**

@@ -2,7 +2,7 @@
 
 import { HttpClient, RequestOptions, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
-import type { ListWorkspacesResponse, TemporaryWorkspace, Workspace } from '../types.js';
+import type { ListWorkspaceMembersResponse, ListWorkspacesResponse, TemporaryWorkspace, Workspace, WorkspaceMember } from '../types.js';
 
 export interface WorkspaceListParams {
   /**
@@ -29,6 +29,28 @@ export interface WorkspaceListParams {
   labels?: string;
 }
 
+export interface WorkspaceListMembersParams {
+  /**
+   * The workspace whose members will be listed (path).
+   * 
+   * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+   */
+  workspaceId?: string;
+  /**
+   * Maximum number of results to return
+   */
+  limit?: number;
+  /**
+   * Pagination cursor from previous response
+   */
+  cursor?: string;
+  /**
+   * Free-form search over member name and email. Case-insensitive substring
+   *  match; empty returns all members.
+   */
+  query?: string;
+}
+
 export class Workspaces {
   constructor(private readonly _client: HttpClient) {}
 
@@ -47,6 +69,25 @@ export class Workspaces {
     const _base = snapshotParams(params);
     const response = await this._client.request<ListWorkspacesResponse>({ method: 'GET', path: `/v1/workspaces`, query: { limit: params?.limit, cursor: params?.cursor, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo, labels: params?.labels } }, options);
     return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.list({ ..._base, cursor: cursor }, options));
+  }
+
+  /**
+   * List the members of a workspace
+   * 
+   * @example
+   * ```ts
+   * const page = await client.workspaces.listMembers();
+   * for await (const item of page) {
+   *   // auto-fetches every page
+   * }
+   * ```
+   */
+  async listMembers(params?: WorkspaceListMembersParams, options?: RequestOptions): Promise<Page<WorkspaceMember>> {
+    const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+    if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+    const _base = snapshotParams(params);
+    const response = await this._client.request<ListWorkspaceMembersResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query } }, options);
+    return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listMembers({ ..._base, cursor: cursor }, options));
   }
 
   /**
