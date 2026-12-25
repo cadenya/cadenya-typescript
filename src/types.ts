@@ -657,6 +657,32 @@ export interface AgentScheduleSpec {
    *  renders the system prompt template.
    */
   firstUserMessageData?: Record<string, unknown>;
+  /**
+   * Who to notify when an objective this schedule created completes. Unset
+   *  sends nothing.
+   */
+  completionNotification?: AgentScheduleSpec_CompletionNotification;
+}
+
+/**
+ * CompletionNotification is sent once per objective, the first time the
+ *  objective stops working: it finished its turn and is waiting for input,
+ *  finalized, failed or timed out. An objective waiting on sub-agents is
+ *  still working. A cancelled or interrupted objective sends nothing.
+ */
+export interface AgentScheduleSpec_CompletionNotification {
+  /**
+   * Where to send the notification. The same destination may not be listed
+   *  twice.
+   */
+  destinations: Array<NotificationDestination>;
+  /**
+   * Include the agent's last message in the notification, or its structured
+   *  output when the agent has an output definition. Off by default, because
+   *  it sends the objective's content outside Cadenya. Long messages are
+   *  shortened.
+   */
+  includeLastAssistantMessage?: boolean;
 }
 
 /**
@@ -2601,6 +2627,18 @@ export interface DisableTelemetryDestinationRequest {
   id?: string;
 }
 
+/**
+ * EmailNotificationDestination sends the notification to one email address.
+ */
+export interface EmailNotificationDestination {
+  /**
+   * The address to send to. It must belong to a member of the workspace, and
+   *  is checked again at delivery: a member who has since been removed is not
+   *  sent anything.
+   */
+  address: string;
+}
+
 export interface EnableAPIKeyRequest {
   /**
    * The API key to enable. Accepts the canonical `apikey_…` form or the `external_id:<value>` form.
@@ -3413,6 +3451,14 @@ export interface Notice {
    */
   key: string;
 }
+
+/**
+ * A NotificationDestination is one place a notification is delivered. Each
+ *  destination is delivered to and retried on its own, so one that fails does
+ *  not hold back the others.
+ */
+export type NotificationDestination =
+  | NotificationDestination_Email;
 
 /**
  * The current lifecycle state of the objective.
@@ -8161,6 +8207,14 @@ export interface RemoteSecretResponse {
    *  treated as 86400.
    */
   cacheTtl?: number;
+}
+
+export interface NotificationDestination_Email {
+  type: 'email';
+  /**
+   * Sends an email.
+   */
+  email: EmailNotificationDestination;
 }
 
 export interface VariationAssignment_ToolId {

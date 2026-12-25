@@ -1,6 +1,6 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
-import type { TemporaryWorkspace, Workspace } from '../types.js';
+import type { TemporaryWorkspace, Workspace, WorkspaceMember } from '../types.js';
 export interface WorkspaceListParams {
     /**
      * Maximum number of results to return
@@ -25,6 +25,27 @@ export interface WorkspaceListParams {
      */
     labels?: string;
 }
+export interface WorkspaceListMembersParams {
+    /**
+     * The workspace whose members will be listed (path).
+     *
+     * Defaults to the client-level `workspaceId` option or the CADENYA_WORKSPACE_ID environment variable.
+     */
+    workspaceId?: string;
+    /**
+     * Maximum number of results to return
+     */
+    limit?: number;
+    /**
+     * Pagination cursor from previous response
+     */
+    cursor?: string;
+    /**
+     * Free-form search over member name and email. Case-insensitive substring
+     *  match; empty returns all members.
+     */
+    query?: string;
+}
 export declare class Workspaces {
     private readonly _client;
     constructor(_client: HttpClient);
@@ -40,6 +61,18 @@ export declare class Workspaces {
      * ```
      */
     list(params?: WorkspaceListParams, options?: RequestOptions): Promise<Page<Workspace>>;
+    /**
+     * List the members of a workspace
+     *
+     * @example
+     * ```ts
+     * const page = await client.workspaces.listMembers();
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    listMembers(params?: WorkspaceListMembersParams, options?: RequestOptions): Promise<Page<WorkspaceMember>>;
     /**
      * Get temporary workspace claim status
      *

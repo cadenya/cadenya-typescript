@@ -176,6 +176,11 @@ List workspaces
 ```ts
 client.workspaces.list(params?: WorkspaceListParams, options?: RequestOptions): Promise<Page<Workspace>>
 ```
+List the members of a workspace
+
+```ts
+client.workspaces.listMembers(params?: WorkspaceListMembersParams, options?: RequestOptions): Promise<Page<WorkspaceMember>>
+```
 Get temporary workspace claim status
 
 ```ts

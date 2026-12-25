@@ -101,6 +101,11 @@ export interface WorkspaceAdminListMembersParams {
    * Pagination cursor from previous response
    */
   cursor?: string;
+  /**
+   * Free-form search over member name and email. Case-insensitive substring
+   *  match; empty returns all members.
+   */
+  query?: string;
 }
 
 export interface WorkspaceAdminAddMemberParams {
@@ -243,7 +248,7 @@ export class WorkspaceAdmin {
     const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
     const _base = snapshotParams(params);
-    const response = await this._client.request<ListWorkspaceMembersResponse>({ method: 'GET', path: `/v1/account/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor } }, options);
+    const response = await this._client.request<ListWorkspaceMembersResponse>({ method: 'GET', path: `/v1/account/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query } }, options);
     return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listMembers({ ..._base, cursor: cursor }, options));
   }
 

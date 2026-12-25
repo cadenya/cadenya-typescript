@@ -23,6 +23,25 @@ export class Workspaces {
         return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.list({ ..._base, cursor: cursor }, options));
     }
     /**
+     * List the members of a workspace
+     *
+     * @example
+     * ```ts
+     * const page = await client.workspaces.listMembers();
+     * for await (const item of page) {
+     *   // auto-fetches every page
+     * }
+     * ```
+     */
+    async listMembers(params, options) {
+        const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
+        if (workspaceId === undefined)
+            throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
+        const _base = snapshotParams(params);
+        const response = await this._client.request({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/members`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query } }, options);
+        return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listMembers({ ..._base, cursor: cursor }, options));
+    }
+    /**
      * Get temporary workspace claim status
      *
      * @example
