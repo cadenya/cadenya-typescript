@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/cadenya/cadenya-typescript/compare/v1.16.0...v1.17.0) (2026-12-27)
+
+
+### Features
+
+* add the schedule episodic memory key ([#205](https://github.com/cadenya/cadenya-typescript/issues/205)) ([291e6f8](https://github.com/cadenya/cadenya-typescript/commit/291e6f8535b6c4cda6ce586c653b78187e1094f1))
+
 ## [1.16.0](https://github.com/cadenya/cadenya-typescript/compare/v1.15.0...v1.16.0) (2026-12-25)
 
 
