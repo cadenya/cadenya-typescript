@@ -609,6 +609,16 @@ export interface AgentScheduleSpec {
      *  sends nothing.
      */
     completionNotification?: AgentScheduleSpec_CompletionNotification;
+    /**
+     * The episodic memory key of every objective this schedule creates, the same
+     *  as ObjectiveEpisodicConfig.key. Schedules of one agent that set the same
+     *  key share memory with each other, and with the agent's other objectives
+     *  that use it and have no tenant or subject. When unset, the key is
+     *  `schedule:` followed by the schedule's ID, so each schedule has its own
+     *  memory. Changing it does not move memories already stored. Ignored while
+     *  the agent has enable_episodic_memory off.
+     */
+    episodicMemoryKey?: string;
 }
 /**
  * CompletionNotification is sent once per objective, the first time the
@@ -1366,6 +1376,15 @@ export interface Capability_Caching {
  *  The effective ceiling is ModelSpec.max_output_tokens.
  */
 export interface Capability_MaxOutputTokens {
+}
+/**
+ * Adding tools partway through a conversation. Tools that an objective
+ *  loads with progressive discovery reach the model at the point they were
+ *  loaded, which keeps the prompt cache and earlier reasoning valid. For a
+ *  model without this capability, loaded tools join the list at the start
+ *  of the request instead. There is no ModelConfig setting for it.
+ */
+export interface Capability_MidConversationTools {
 }
 /**
  * How reasoning is enabled for this model. Catalog data used to decide
@@ -3176,11 +3195,11 @@ export interface ModelSpec {
     providerModelId: string;
 }
 /**
- * Capability describes one inference knob this model supports, with any
- *  model-specific parameters for it. A variation's ModelConfig may only
- *  set a knob whose capability is listed on the model's spec.
+ * Capability describes one inference knob or behavior this model supports,
+ *  with any model-specific parameters for it. A variation's ModelConfig may
+ *  only set a knob whose capability is listed on the model's spec.
  */
-export type ModelSpec_Capability = ModelSpec_Capability_Temperature | ModelSpec_Capability_TopP | ModelSpec_Capability_TopK | ModelSpec_Capability_StopSequences | ModelSpec_Capability_MaxOutputTokens | ModelSpec_Capability_Reasoning | ModelSpec_Capability_Caching | ModelSpec_Capability_Streaming;
+export type ModelSpec_Capability = ModelSpec_Capability_Temperature | ModelSpec_Capability_TopP | ModelSpec_Capability_TopK | ModelSpec_Capability_StopSequences | ModelSpec_Capability_MaxOutputTokens | ModelSpec_Capability_Reasoning | ModelSpec_Capability_Caching | ModelSpec_Capability_Streaming | ModelSpec_Capability_MidConversationTools;
 export type NoticeLevel = 'LEVEL_UNSPECIFIED' | 'LEVEL_INFO' | 'LEVEL_WARN';
 /**
  * Notice is a non-terminal event emitted by the runtime when something
@@ -8353,6 +8372,10 @@ export interface ModelSpec_Capability_Caching {
 export interface ModelSpec_Capability_Streaming {
     type: 'streaming';
     streaming: Capability_Streaming;
+}
+export interface ModelSpec_Capability_MidConversationTools {
+    type: 'midConversationTools';
+    midConversationTools: Capability_MidConversationTools;
 }
 export interface CreateAndStreamObjectiveResponse_Objective {
     type: 'objective';
