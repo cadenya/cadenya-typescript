@@ -1,6 +1,6 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
-import type { CreateResourceMetadata, Model, ModelPricingOverride, ModelServiceListModelsState, ModelSpec, SwapModelOnVariationsRequest_ModelSwap, UpdateResourceMetadata } from '../types.js';
+import type { CreateResourceMetadata, Model, ModelPricingOverride, ModelServiceListModelsState, ModelServiceListModelsType, ModelSpec, SwapModelOnVariationsRequest_ModelSwap, UpdateResourceMetadata } from '../types.js';
 export interface ModelCreateParams {
     metadata: CreateResourceMetadata;
     spec: ModelSpec;
@@ -36,6 +36,10 @@ export interface ModelListParams {
      * Free-form search query
      */
     query?: string;
+    /**
+     * Filter by provider operation. Omit to include both types.
+     */
+    type?: ModelServiceListModelsType;
     /**
      * Filter by model state
      */

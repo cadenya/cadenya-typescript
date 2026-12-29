@@ -416,6 +416,41 @@ export interface AgentInfo {
     variationCount: number;
     createdBy?: Profile;
 }
+export type AgentJudgeState = 'STATE_UNSPECIFIED' | 'STATE_DISABLED' | 'STATE_ENABLED' | 'STATE_ARCHIVED';
+export interface AgentJudge {
+    metadata: ResourceMetadata;
+    spec: AgentJudgeSpec;
+    info: AgentJudgeInfo;
+    state: AgentJudgeState;
+}
+export interface AgentJudgeInfo {
+    agentId: string;
+    models: Array<ResourceMetadata>;
+}
+export interface AgentJudgeRubric {
+    criterion: string;
+    notApplicable?: string;
+    levels: Array<AgentJudgeRubric_Level>;
+    flagBelow: number;
+}
+export interface AgentJudgeRubric_Level {
+    name: string;
+    description: string;
+}
+export interface AgentJudgeSpec {
+    trigger: AgentJudgeTrigger;
+    rubric: AgentJudgeRubric;
+    modelConfigs: Array<AgentVariationSpec_ModelConfig>;
+}
+export type AgentJudgeTriggerType = 'TYPE_UNSPECIFIED' | 'TYPE_MANUAL' | 'TYPE_IDLE';
+export interface AgentJudgeTrigger {
+    type: AgentJudgeTriggerType;
+    samplingPercentage?: number;
+    /**
+     * Automatic runs only. Defaults to one per judge and source objective.
+     */
+    maxJudgementsPerObjective?: number;
+}
 /**
  * Output only. Pools are created INACTIVE. Use :activate, :deactivate,
  *  :archive, and :unarchive to transition states. Unarchive returns INACTIVE.
@@ -821,6 +856,11 @@ export interface AgentSpec {
      *  objective was created.
      */
     telemetry?: AgentTelemetryConfig;
+    /**
+     * Continuous time in WAITING before an objective becomes IDLE.
+     *  Defaults to three hours. Each objective keeps its creation-time setting.
+     */
+    objectiveIdleTimeout?: string;
 }
 /**
  * How much content spans carry. Defaults to CONTENT_CAPTURE_METADATA.
@@ -1155,6 +1195,11 @@ export interface ApproveToolCallRequest {
      */
     toolCallId?: string;
 }
+export interface ArchiveAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    id?: string;
+}
 /**
  * Archive an active or inactive pool, preserving membership and assignments.
  */
@@ -1421,6 +1466,11 @@ export interface Capability_StopSequences {
 export interface Capability_Streaming {
 }
 /**
+ * Native JSON Schema response formatting for objective output.
+ */
+export interface Capability_StructuredOutput {
+}
+/**
  * Sampling temperature (ModelConfig.temperature).
  */
 export interface Capability_Temperature {
@@ -1484,7 +1534,7 @@ export interface ClientTools {
     definitions: Array<ClientToolDefinition>;
 }
 /**
- * Compact objective request. Compaction is queued for a busy agent loop and starts immediately for a waiting objective.
+ * Compact objective request. Compaction is queued for a busy agent loop and starts immediately for a waiting or idle objective.
  */
 export interface CompactObjectiveRequest {
     workspaceId?: string;
@@ -1651,7 +1701,7 @@ export interface ContinueObjectiveRequest {
     message: string;
     /**
      * When false, the objective must be waiting and the message is sent immediately.
-     *  When true, a waiting objective still receives the message immediately; an
+     *  When true, a waiting or idle objective still receives the message immediately; an
      *  objective whose agent loop is busy queues it instead, and the agent picks it
      *  up before its next assistant turn. Queued messages can be listed and removed
      *  until then.
@@ -1697,6 +1747,12 @@ export interface CreateAccountResourceMetadata {
      *  Examples: {"environment": "production", "team": "platform", "version": "v2"}
      */
     labels?: Record<string, string>;
+}
+export interface CreateAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    metadata: CreateResourceMetadata;
+    spec: AgentJudgeSpec;
 }
 /**
  * Create a pool in INACTIVE state. Validate and persist membership atomically.
@@ -2454,6 +2510,11 @@ export interface DisableAPIKeyRequest {
      */
     id?: string;
 }
+export interface DisableAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    id?: string;
+}
 /**
  * Disable model request
  */
@@ -2494,6 +2555,11 @@ export interface EnableAPIKeyRequest {
      */
     id?: string;
 }
+export interface EnableAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    id?: string;
+}
 /**
  * Enable model request
  */
@@ -2516,6 +2582,22 @@ export interface EnableTelemetryDestinationRequest {
      * The destination to enable.
      */
     id?: string;
+}
+export interface FeedbackJudgement {
+    /**
+     * Judge and rubric revision that produced this feedback.
+     */
+    judgeId?: string;
+    revision?: string;
+    /**
+     * Level name from the rubric at the time of judgement.
+     */
+    levelName?: string;
+    /**
+     * Source window and inclusive objective event sequence used for scoring.
+     */
+    windowId?: string;
+    cutoff?: number;
 }
 /**
  * FeedbackSubmitted reports that feedback was submitted for the objective. It
@@ -2584,6 +2666,10 @@ export interface ListAccountWorkspacesResponse {
  */
 export interface ListAgentFeedbackResponse {
     items: Array<ObjectiveFeedback>;
+    pagination?: Page;
+}
+export interface ListAgentJudgesResponse {
+    items: Array<AgentJudge>;
     pagination?: Page;
 }
 /**
@@ -3140,7 +3226,15 @@ export interface ModelPricingOverride {
      */
     cachedInputPricePerMillionTokens?: string;
 }
+/**
+ * Defaults to TYPE_LLM. Only language models can run agent variations.
+ */
+export type ModelSpecType = 'TYPE_UNSPECIFIED' | 'TYPE_LLM' | 'TYPE_DECISION';
 export interface ModelSpec {
+    /**
+     * Defaults to TYPE_LLM. Only language models can run agent variations.
+     */
+    type?: ModelSpecType;
     /**
      * The model provider (e.g., "anthropic", "openai", "google")
      */
@@ -3150,11 +3244,11 @@ export interface ModelSpec {
      */
     family: string;
     /**
-     * Maximum number of input tokens the model supports
+     * Maximum input tokens. Required for LLMs, zero if unknown for decision models.
      */
     maxInputTokens: number;
     /**
-     * Maximum number of output tokens the model can generate
+     * Maximum output tokens. Required for LLMs, zero if unused for decision models.
      */
     maxOutputTokens: number;
     /**
@@ -3189,8 +3283,8 @@ export interface ModelSpec {
      *  provider spells it: an OpenAI model name, a Vertex publisher model
      *  resource, a Bedrock inference-profile ID or ARN, or an OpenAI-compatible
      *  endpoint's model ID. Distinct from metadata.external_id, which is
-     *  Cadenya's slug. Verified with a minimal provider completion on creation
-     *  and whenever the identifier changes.
+     *  Cadenya's slug. Language models are verified with a minimal completion
+     *  on creation and whenever the identifier changes.
      */
     providerModelId: string;
 }
@@ -3199,7 +3293,7 @@ export interface ModelSpec {
  *  with any model-specific parameters for it. A variation's ModelConfig may
  *  only set a knob whose capability is listed on the model's spec.
  */
-export type ModelSpec_Capability = ModelSpec_Capability_Temperature | ModelSpec_Capability_TopP | ModelSpec_Capability_TopK | ModelSpec_Capability_StopSequences | ModelSpec_Capability_MaxOutputTokens | ModelSpec_Capability_Reasoning | ModelSpec_Capability_Caching | ModelSpec_Capability_Streaming | ModelSpec_Capability_MidConversationTools;
+export type ModelSpec_Capability = ModelSpec_Capability_Temperature | ModelSpec_Capability_TopP | ModelSpec_Capability_TopK | ModelSpec_Capability_StopSequences | ModelSpec_Capability_MaxOutputTokens | ModelSpec_Capability_Reasoning | ModelSpec_Capability_Caching | ModelSpec_Capability_Streaming | ModelSpec_Capability_MidConversationTools | ModelSpec_Capability_StructuredOutput;
 export type NoticeLevel = 'LEVEL_UNSPECIFIED' | 'LEVEL_INFO' | 'LEVEL_WARN';
 /**
  * Notice is a non-terminal event emitted by the runtime when something
@@ -3230,7 +3324,7 @@ export type NotificationDestination = NotificationDestination_Email;
 /**
  * The current lifecycle state of the objective.
  */
-export type ObjectiveState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
+export type ObjectiveState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING' | 'OBJECTIVE_STATE_IDLE';
 /**
  * How far this objective's pinned parameters and system prompt data travel
  *  down its sub-agent tree. See CreateObjectiveRequest.sub_agent_inheritance.
@@ -3592,6 +3686,11 @@ export interface ObjectiveFeedbackData {
 }
 export interface ObjectiveFeedbackInfo {
     /**
+     * Present for scored judge feedback when include_info is requested.
+     */
+    judgement?: FeedbackJudgement;
+    reviewable?: boolean;
+    /**
      * The profile that submitted the feedback
      */
     submittedBy: Profile;
@@ -3786,11 +3885,11 @@ export type ObjectiveSkillSnapshot = ObjectiveSkillSnapshot_AgentSkill | Objecti
  * The state before this write. OBJECTIVE_STATE_UNSPECIFIED when the
  *  objective was just created.
  */
-export type ObjectiveStateChangedFromState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
+export type ObjectiveStateChangedFromState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING' | 'OBJECTIVE_STATE_IDLE';
 /**
  * The state after this write.
  */
-export type ObjectiveStateChangedToState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
+export type ObjectiveStateChangedToState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING' | 'OBJECTIVE_STATE_IDLE';
 /**
  * ObjectiveStateChanged is written every time the objective's lifecycle state
  *  is set, including the initial move into OBJECTIVE_STATE_PENDING at creation. Terminal
@@ -4178,7 +4277,7 @@ export interface Profile {
  * Whether this profile represents a human user, an API key, or a system
  *  principal.
  */
-export type ProfileSpecType = 'PROFILE_TYPE_UNSPECIFIED' | 'PROFILE_TYPE_USER' | 'PROFILE_TYPE_API_KEY' | 'PROFILE_TYPE_SYSTEM';
+export type ProfileSpecType = 'PROFILE_TYPE_UNSPECIFIED' | 'PROFILE_TYPE_USER' | 'PROFILE_TYPE_API_KEY' | 'PROFILE_TYPE_SYSTEM' | 'PROFILE_TYPE_JUDGE';
 /**
  * Configuration for a profile.
  */
@@ -4635,7 +4734,7 @@ export interface RevisionInfo {
  * The resource as it stood at a revision. Exactly one member is set, and
  *  `type` names it.
  */
-export type RevisionSnapshot = RevisionSnapshot_Agent | RevisionSnapshot_AgentVariation | RevisionSnapshot_AgentSkill | RevisionSnapshot_MemoryLayer | RevisionSnapshot_MemoryEntry | RevisionSnapshot_ToolSet | RevisionSnapshot_Tool | RevisionSnapshot_ToolSetSkill | RevisionSnapshot_ToolSetSecret | RevisionSnapshot_WorkspaceSecret | RevisionSnapshot_AiProviderKey | RevisionSnapshot_Widget | RevisionSnapshot_AgentPool | RevisionSnapshot_AgentSchedule | RevisionSnapshot_Model | RevisionSnapshot_TelemetryDestination;
+export type RevisionSnapshot = RevisionSnapshot_Agent | RevisionSnapshot_AgentVariation | RevisionSnapshot_AgentSkill | RevisionSnapshot_MemoryLayer | RevisionSnapshot_MemoryEntry | RevisionSnapshot_ToolSet | RevisionSnapshot_Tool | RevisionSnapshot_ToolSetSkill | RevisionSnapshot_ToolSetSecret | RevisionSnapshot_WorkspaceSecret | RevisionSnapshot_AiProviderKey | RevisionSnapshot_Widget | RevisionSnapshot_AgentPool | RevisionSnapshot_AgentSchedule | RevisionSnapshot_Model | RevisionSnapshot_TelemetryDestination | RevisionSnapshot_AgentJudge;
 /**
  * Revoke widget session request.
  */
@@ -4666,6 +4765,19 @@ export interface RotateChallengeTokenResponse {
  */
 export interface RotateWebhookEventsHmacSecretResponse {
     webhookEventsHmacSecret: string;
+}
+export interface RunAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    id?: string;
+    objectiveId: string;
+    /**
+     * Reuse for retries of one manual judgement.
+     */
+    requestId: string;
+}
+export interface RunAgentJudgeResponse {
+    workflowId: string;
 }
 /**
  * Calendar is a wall-clock rule. Empty field-list semantics:
@@ -6561,6 +6673,17 @@ export interface UpdateAccountResourceMetadata {
      */
     labels?: Record<string, string>;
 }
+export interface UpdateAgentJudgeRequest {
+    workspaceId?: string;
+    agentId?: string;
+    id?: string;
+    metadata?: UpdateResourceMetadata;
+    spec?: AgentJudgeSpec;
+    /**
+     * Replace metadata fields or complete trigger, rubric and modelConfigs sections.
+     */
+    updateMask: string;
+}
 /**
  * Update agent pool request
  */
@@ -6740,7 +6863,7 @@ export interface UpdateMemoryLayerRequest {
 }
 /**
  * Update model request. update_mask must list leaf paths: metadata.name,
- *  metadata.external_id, metadata.labels, spec.provider_model_id,
+ *  metadata.external_id, metadata.labels, spec.type, spec.provider_model_id,
  *  spec.provider, spec.family, spec.max_input_tokens, spec.max_output_tokens,
  *  spec.capabilities, pricing_override.input_price_per_million_tokens,
  *  pricing_override.output_price_per_million_tokens, and
@@ -7591,13 +7714,6 @@ export interface RemoteSecretResponse {
      */
     cacheTtl?: number;
 }
-export interface NotificationDestination_Email {
-    type: 'email';
-    /**
-     * Sends an email.
-     */
-    email: EmailNotificationDestination;
-}
 export interface VariationAssignment_ToolId {
     type: 'toolId';
     /**
@@ -7625,6 +7741,13 @@ export interface VariationAssignment_AgentPoolId {
      * Canonical agent pool ID. Attaches the pool as a single callable target.
      */
     agentPoolId: string;
+}
+export interface NotificationDestination_Email {
+    type: 'email';
+    /**
+     * Sends an email.
+     */
+    email: EmailNotificationDestination;
 }
 export interface ObjectiveToolCallResult_ContentBlock_Text {
     type: 'text';
@@ -8377,6 +8500,10 @@ export interface ModelSpec_Capability_MidConversationTools {
     type: 'midConversationTools';
     midConversationTools: Capability_MidConversationTools;
 }
+export interface ModelSpec_Capability_StructuredOutput {
+    type: 'structuredOutput';
+    structuredOutput: Capability_StructuredOutput;
+}
 export interface CreateAndStreamObjectiveResponse_Objective {
     type: 'objective';
     /**
@@ -8459,6 +8586,10 @@ export interface RevisionSnapshot_TelemetryDestination {
     type: 'telemetryDestination';
     telemetryDestination: TelemetryDestination;
 }
+export interface RevisionSnapshot_AgentJudge {
+    type: 'agentJudge';
+    agentJudge: AgentJudge;
+}
 /**
  * TOKEN_EXPIRED identifies access-token expiry beyond the 60-second clock-skew tolerance. That token cannot renew; use already-installed newer credentials or require explicit app reauthentication. SESSION_* reasons are terminal. Never infer renewability from HTTP status alone.
  */
@@ -8479,6 +8610,7 @@ export type AgentPoolServiceListAgentPoolsState = 'AGENT_POOL_STATE_UNSPECIFIED'
 export type AgentServiceListAgentsState = 'STATE_UNSPECIFIED' | 'STATE_DRAFT' | 'STATE_PUBLISHED' | 'STATE_ARCHIVED';
 export type AgentServiceListAgentsVariationSelectionMode = 'VARIATION_SELECTION_MODE_UNSPECIFIED' | 'VARIATION_SELECTION_MODE_RANDOM' | 'VARIATION_SELECTION_MODE_WEIGHTED';
 export type AgentServiceListAgentFeedbackSentiment = 'FEEDBACK_SENTIMENT_UNSPECIFIED' | 'FEEDBACK_SENTIMENT_POSITIVE' | 'FEEDBACK_SENTIMENT_NEGATIVE';
+export type AgentServiceListAgentFeedbackSubmittedByType = 'PROFILE_TYPE_UNSPECIFIED' | 'PROFILE_TYPE_USER' | 'PROFILE_TYPE_API_KEY' | 'PROFILE_TYPE_SYSTEM' | 'PROFILE_TYPE_JUDGE';
 /**
  * How the skill runs on this variation. Unset means inline.
  */
@@ -8489,8 +8621,9 @@ export type AddAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFI
  */
 export type UpdateAgentVariationSkillRequestExecution2 = 'SKILL_EXECUTION_UNSPECIFIED' | 'SKILL_EXECUTION_INLINE' | 'SKILL_EXECUTION_SUB_AGENT';
 export type AgentServiceListAgentWebhookDeliveriesEventType = 'OBJECTIVE_EVENT_TYPE_UNSPECIFIED' | 'OBJECTIVE_EVENT_TYPE_USER_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVAL_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_APPROVED' | 'OBJECTIVE_EVENT_TYPE_TOOL_DENIED' | 'OBJECTIVE_EVENT_TYPE_TOOL_CALLED' | 'OBJECTIVE_EVENT_TYPE_ERROR' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE' | 'OBJECTIVE_EVENT_TYPE_TOOL_RESULT' | 'OBJECTIVE_EVENT_TYPE_TOOL_ERROR' | 'OBJECTIVE_EVENT_TYPE_CONTEXT_WINDOW_COMPACTED' | 'OBJECTIVE_EVENT_TYPE_MEMORY_READ' | 'OBJECTIVE_EVENT_TYPE_CANCELLED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_SPAWNED' | 'OBJECTIVE_EVENT_TYPE_SUB_AGENT_UPDATED' | 'OBJECTIVE_EVENT_TYPE_FINALIZED' | 'OBJECTIVE_EVENT_TYPE_NOTICE' | 'OBJECTIVE_EVENT_TYPE_TIMED_OUT' | 'OBJECTIVE_EVENT_TYPE_REASONING' | 'OBJECTIVE_EVENT_TYPE_STATE_CHANGED' | 'OBJECTIVE_EVENT_TYPE_HEARTBEAT' | 'OBJECTIVE_EVENT_TYPE_INTERRUPTED' | 'OBJECTIVE_EVENT_TYPE_ASSISTANT_MESSAGE_DELTA' | 'OBJECTIVE_EVENT_TYPE_REASONING_DELTA' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_REQUESTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_ELICITATION_RESPONDED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_STARTED' | 'OBJECTIVE_EVENT_TYPE_TOOL_TASK_FINISHED' | 'OBJECTIVE_EVENT_TYPE_SKILL_INVOKED' | 'OBJECTIVE_EVENT_TYPE_FEEDBACK_SUBMITTED';
+export type ModelServiceListModelsType = 'TYPE_UNSPECIFIED' | 'TYPE_LLM' | 'TYPE_DECISION';
 export type ModelServiceListModelsState = 'STATE_UNSPECIFIED' | 'STATE_ENABLED' | 'STATE_DISABLED';
-export type ObjectiveServiceListObjectivesState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING';
+export type ObjectiveServiceListObjectivesState = 'OBJECTIVE_STATE_UNSPECIFIED' | 'OBJECTIVE_STATE_PENDING' | 'OBJECTIVE_STATE_RUNNING' | 'OBJECTIVE_STATE_WAITING' | 'OBJECTIVE_STATE_FAILED' | 'OBJECTIVE_STATE_CANCELLED' | 'OBJECTIVE_STATE_FINALIZED' | 'OBJECTIVE_STATE_TIMED_OUT' | 'OBJECTIVE_STATE_INTERRUPTING' | 'OBJECTIVE_STATE_IDLE';
 /**
  * Whether the sub-agents this objective starts receive its
  *  pinned_parameters and system_prompt_data. Unset means none do.
@@ -8613,6 +8746,15 @@ export interface AgentParam {
 }
 export interface AgentInfoParam {
     createdBy?: ProfileParam;
+}
+export interface AgentJudgeParam {
+    metadata: ResourceMetadataParam;
+    spec: AgentJudgeSpec;
+    info: AgentJudgeInfoParam;
+}
+export interface AgentJudgeInfoParam {
+    agentId: string;
+    models: Array<ResourceMetadataParam>;
 }
 export interface AgentPoolParam {
     metadata: ResourceMetadataParam;
@@ -8753,7 +8895,7 @@ export interface ResourceMetadataParam {
      */
     labels: Record<string, string>;
 }
-export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam | RevisionSnapshot_TelemetryDestinationParam;
+export type RevisionSnapshotParam = RevisionSnapshot_AgentParam | RevisionSnapshot_AgentVariationParam | RevisionSnapshot_AgentSkillParam | RevisionSnapshot_MemoryLayerParam | RevisionSnapshot_MemoryEntryParam | RevisionSnapshot_ToolSetParam | RevisionSnapshot_ToolParam | RevisionSnapshot_ToolSetSkillParam | RevisionSnapshot_ToolSetSecretParam | RevisionSnapshot_WorkspaceSecretParam | RevisionSnapshot_AiProviderKeyParam | RevisionSnapshot_WidgetParam | RevisionSnapshot_AgentPoolParam | RevisionSnapshot_AgentScheduleParam | RevisionSnapshot_ModelParam | RevisionSnapshot_TelemetryDestinationParam | RevisionSnapshot_AgentJudgeParam;
 export interface SkillResourceParam {
 }
 export interface SubjectReferenceParam {
@@ -9001,6 +9143,10 @@ export interface RevisionSnapshot_TelemetryDestinationParam {
     type: 'telemetryDestination';
     telemetryDestination: TelemetryDestinationParam;
 }
+export interface RevisionSnapshot_AgentJudgeParam {
+    type: 'agentJudge';
+    agentJudge: AgentJudgeParam;
+}
 export declare function wireArray<T>(value: Array<T> | null | undefined, fn: (v: T) => unknown): unknown;
 export declare function wireMap<T>(value: Record<string, T> | null | undefined, fn: (v: T) => unknown): unknown;
 export declare function wireAIProviderKey(value: AIProviderKeyParam | null | undefined): unknown;
@@ -9010,6 +9156,8 @@ export declare function wireAccountResourceMetadata(value: AccountResourceMetada
 export declare function wireAddAgentVariationAssignmentRequest(value: AddAgentVariationAssignmentRequestParam | null | undefined): unknown;
 export declare function wireAgent(value: AgentParam | null | undefined): unknown;
 export declare function wireAgentInfo(value: AgentInfoParam | null | undefined): unknown;
+export declare function wireAgentJudge(value: AgentJudgeParam | null | undefined): unknown;
+export declare function wireAgentJudgeInfo(value: AgentJudgeInfoParam | null | undefined): unknown;
 export declare function wireAgentPool(value: AgentPoolParam | null | undefined): unknown;
 export declare function wireAgentPoolInfo(value: AgentPoolInfoParam | null | undefined): unknown;
 export declare function wireAgentSchedule(value: AgentScheduleParam | null | undefined): unknown;
@@ -9079,4 +9227,5 @@ export declare function wireRevisionSnapshot_AgentPool(value: RevisionSnapshot_A
 export declare function wireRevisionSnapshot_AgentSchedule(value: RevisionSnapshot_AgentScheduleParam | null | undefined): unknown;
 export declare function wireRevisionSnapshot_Model(value: RevisionSnapshot_ModelParam | null | undefined): unknown;
 export declare function wireRevisionSnapshot_TelemetryDestination(value: RevisionSnapshot_TelemetryDestinationParam | null | undefined): unknown;
+export declare function wireRevisionSnapshot_AgentJudge(value: RevisionSnapshot_AgentJudgeParam | null | undefined): unknown;
 //# sourceMappingURL=types.d.ts.map

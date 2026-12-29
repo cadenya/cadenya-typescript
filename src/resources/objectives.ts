@@ -314,6 +314,11 @@ export interface ObjectiveListEventsParams {
    *  matches exactly (AND semantics).
    */
   labels?: string;
+  /**
+   * Return only conversation events from the window and inclusive sequence
+   *  cutoff used to produce this objective's judge feedback.
+   */
+  judgementFeedbackId?: string;
 }
 
 export interface ObjectiveStreamEventsParams {
@@ -532,7 +537,7 @@ export interface ObjectiveContinueParams {
   workspaceId?: string;
   /**
    * When false, the objective must be waiting and the message is sent immediately.
-   *  When true, a waiting objective still receives the message immediately; an
+   *  When true, a waiting or idle objective still receives the message immediately; an
    *  objective whose agent loop is busy queues it instead, and the agent picks it
    *  up before its next assistant turn. Queued messages can be listed and removed
    *  until then.
@@ -829,7 +834,7 @@ export class Objectives {
     const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
     const _base = snapshotParams(params);
-    const response = await this._client.request<ListObjectiveEventsResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/events`, query: { limit: params?.limit, cursor: params?.cursor, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo, windowId: params?.windowId, sinceEventId: params?.sinceEventId, labels: params?.labels } }, options);
+    const response = await this._client.request<ListObjectiveEventsResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/objectives/${pathSegment('objectiveId', objectiveId)}/events`, query: { limit: params?.limit, cursor: params?.cursor, sortOrder: params?.sortOrder, includeInfo: params?.includeInfo, windowId: params?.windowId, sinceEventId: params?.sinceEventId, labels: params?.labels, judgementFeedbackId: params?.judgementFeedbackId } }, options);
     return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listEvents(objectiveId, { ..._base, cursor: cursor }, options));
   }
 

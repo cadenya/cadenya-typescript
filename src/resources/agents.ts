@@ -2,10 +2,11 @@
 
 import { HttpClient, RequestOptions, APIPromise, pathSegment, snapshotParams } from '../core/http.js';
 import { Page } from '../core/pagination.js';
+import { AgentJudges } from './agent-judges.js';
 import { AgentSchedules } from './agent-schedules.js';
 import { AgentSkills } from './agent-skills.js';
 import { AgentVariations } from './agent-variations.js';
-import type { Agent, AgentServiceListAgentFeedbackSentiment, AgentServiceListAgentWebhookDeliveriesEventType, AgentServiceListAgentsState, AgentServiceListAgentsVariationSelectionMode, AgentSpec, CreateAgentVariationRequestParam, CreateResourceMetadata, ListAgentFeedbackResponse, ListAgentWebhookDeliveriesResponse, ListAgentsResponse, ObjectiveFeedback, UpdateResourceMetadata, WebhookDelivery } from '../types.js';
+import type { Agent, AgentServiceListAgentFeedbackSentiment, AgentServiceListAgentFeedbackSubmittedByType, AgentServiceListAgentWebhookDeliveriesEventType, AgentServiceListAgentsState, AgentServiceListAgentsVariationSelectionMode, AgentSpec, CreateAgentVariationRequestParam, CreateResourceMetadata, ListAgentFeedbackResponse, ListAgentWebhookDeliveriesResponse, ListAgentsResponse, ObjectiveFeedback, UpdateResourceMetadata, WebhookDelivery } from '../types.js';
 import { wireCreateAgentVariationRequest } from '../types.js';
 
 export interface AgentListParams {
@@ -114,6 +115,18 @@ export interface AgentListFeedbackParams {
    */
   labels?: string;
   /**
+   * Filter by the type of profile that submitted the feedback.
+   */
+  submittedByType?: AgentServiceListAgentFeedbackSubmittedByType;
+  /**
+   * Limit feedback to this agent's judge, including archived judges.
+   */
+  judgeId?: string;
+  /**
+   * Only include feedback flagged for review.
+   */
+  reviewableOnly?: boolean;
+  /**
    * When set to true you may use more of your alloted API rate-limit
    */
   includeInfo?: boolean;
@@ -220,10 +233,12 @@ export interface AgentUnpublishParams {
 }
 
 export class Agents {
+  readonly judges: AgentJudges;
   readonly schedules: AgentSchedules;
   readonly skills: AgentSkills;
   readonly variations: AgentVariations;
   constructor(private readonly _client: HttpClient) {
+    this.judges = new AgentJudges(_client);
     this.schedules = new AgentSchedules(_client);
     this.skills = new AgentSkills(_client);
     this.variations = new AgentVariations(_client);
@@ -279,7 +294,7 @@ export class Agents {
     const workspaceId = String(params?.workspaceId ?? this._client.defaults['workspaceId'] ?? '').trim() || undefined;
     if (workspaceId === undefined) throw new Error("Missing 'workspaceId': pass it in params, set it on the client, or set the CADENYA_WORKSPACE_ID environment variable.");
     const _base = snapshotParams(params);
-    const response = await this._client.request<ListAgentFeedbackResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/feedback`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query, sentiment: params?.sentiment, agentVariationId: params?.agentVariationId, createdAfter: params?.createdAfter, createdBefore: params?.createdBefore, labels: params?.labels, includeInfo: params?.includeInfo } }, options);
+    const response = await this._client.request<ListAgentFeedbackResponse>({ method: 'GET', path: `/v1/workspaces/${pathSegment('workspaceId', workspaceId)}/agents/${pathSegment('agentId', agentId)}/feedback`, query: { limit: params?.limit, cursor: params?.cursor, query: params?.query, sentiment: params?.sentiment, agentVariationId: params?.agentVariationId, createdAfter: params?.createdAfter, createdBefore: params?.createdBefore, labels: params?.labels, submittedByType: params?.submittedByType, judgeId: params?.judgeId, reviewableOnly: params?.reviewableOnly, includeInfo: params?.includeInfo } }, options);
     return new Page(response.items ?? [], response.pagination?.nextCursor, (cursor) => this.listFeedback(agentId, { ..._base, cursor: cursor }, options));
   }
 

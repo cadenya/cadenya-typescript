@@ -77,6 +77,28 @@ export function wireAgentInfo(value) {
         out["createdBy"] = wireProfile(value.createdBy);
     return out;
 }
+export function wireAgentJudge(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.metadata !== undefined)
+        out["metadata"] = wireResourceMetadata(value.metadata);
+    if (value.spec !== undefined)
+        out["spec"] = value.spec;
+    if (value.info !== undefined)
+        out["info"] = wireAgentJudgeInfo(value.info);
+    return out;
+}
+export function wireAgentJudgeInfo(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.agentId !== undefined)
+        out["agentId"] = value.agentId;
+    if (value.models !== undefined)
+        out["models"] = wireArray(value.models, (_v) => wireResourceMetadata(_v));
+    return out;
+}
 export function wireAgentPool(value) {
     if (value == null || typeof value !== 'object')
         return value;
@@ -306,6 +328,7 @@ export function wireRevisionSnapshot(value) {
         case "agentSchedule": return wireRevisionSnapshot_AgentSchedule(value);
         case "model": return wireRevisionSnapshot_Model(value);
         case "telemetryDestination": return wireRevisionSnapshot_TelemetryDestination(value);
+        case "agentJudge": return wireRevisionSnapshot_AgentJudge(value);
         default: return value;
     }
 }
@@ -755,6 +778,16 @@ export function wireRevisionSnapshot_TelemetryDestination(value) {
         out["type"] = value.type;
     if (value.telemetryDestination !== undefined)
         out["telemetryDestination"] = wireTelemetryDestination(value.telemetryDestination);
+    return out;
+}
+export function wireRevisionSnapshot_AgentJudge(value) {
+    if (value == null || typeof value !== 'object')
+        return value;
+    const out = {};
+    if (value.type !== undefined)
+        out["type"] = value.type;
+    if (value.agentJudge !== undefined)
+        out["agentJudge"] = wireAgentJudge(value.agentJudge);
     return out;
 }
 //# sourceMappingURL=types.js.map

@@ -293,6 +293,49 @@ Unpublish an agent
 client.agents.unpublish(id: string, params?: AgentUnpublishParams, options?: RequestOptions): APIPromise<Agent>
 ```
 
+## agents.judges
+
+List agent judges
+
+```ts
+client.agents.judges.list(params: AgentJudgeListParams, options?: RequestOptions): Promise<Page<AgentJudge>>
+```
+Create an agent judge
+
+```ts
+client.agents.judges.create(params: AgentJudgeCreateParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+Get an agent judge
+
+```ts
+client.agents.judges.retrieve(id: string, params: AgentJudgeRetrieveParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+Update an agent judge
+
+```ts
+client.agents.judges.update(id: string, params: AgentJudgeUpdateParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+Run an enabled judge on an objective
+
+```ts
+client.agents.judges.run(id: string, params: AgentJudgeRunParams, options?: RequestOptions): APIPromise<RunAgentJudgeResponse>
+```
+Archive an agent judge
+
+```ts
+client.agents.judges.archive(id: string, params: AgentJudgeArchiveParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+Disable an agent judge
+
+```ts
+client.agents.judges.disable(id: string, params: AgentJudgeDisableParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+Enable an agent judge
+
+```ts
+client.agents.judges.enable(id: string, params: AgentJudgeEnableParams, options?: RequestOptions): APIPromise<AgentJudge>
+```
+
 ## agents.schedules
 
 List schedules
