@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/cadenya/cadenya-typescript/compare/v1.17.0...v1.18.0) (2026-12-29)
+
+
+### Features
+
+* add agent judges, feedback filters, objective idle timeouts and model types ([#207](https://github.com/cadenya/cadenya-typescript/issues/207)) ([b2a9a30](https://github.com/cadenya/cadenya-typescript/commit/b2a9a301d1359b6d0172413824ba48cfea8d3e2c))
+
 ## [1.17.0](https://github.com/cadenya/cadenya-typescript/compare/v1.16.0...v1.17.0) (2026-12-27)
 
 
