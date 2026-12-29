@@ -1,9 +1,10 @@
 import { HttpClient, RequestOptions, APIPromise } from '../core/http.js';
 import { Page } from '../core/pagination.js';
+import { AgentJudges } from './agent-judges.js';
 import { AgentSchedules } from './agent-schedules.js';
 import { AgentSkills } from './agent-skills.js';
 import { AgentVariations } from './agent-variations.js';
-import type { Agent, AgentServiceListAgentFeedbackSentiment, AgentServiceListAgentWebhookDeliveriesEventType, AgentServiceListAgentsState, AgentServiceListAgentsVariationSelectionMode, AgentSpec, CreateAgentVariationRequestParam, CreateResourceMetadata, ObjectiveFeedback, UpdateResourceMetadata, WebhookDelivery } from '../types.js';
+import type { Agent, AgentServiceListAgentFeedbackSentiment, AgentServiceListAgentFeedbackSubmittedByType, AgentServiceListAgentWebhookDeliveriesEventType, AgentServiceListAgentsState, AgentServiceListAgentsVariationSelectionMode, AgentSpec, CreateAgentVariationRequestParam, CreateResourceMetadata, ObjectiveFeedback, UpdateResourceMetadata, WebhookDelivery } from '../types.js';
 export interface AgentListParams {
     /**
      * Workspace ID.
@@ -108,6 +109,18 @@ export interface AgentListFeedbackParams {
      */
     labels?: string;
     /**
+     * Filter by the type of profile that submitted the feedback.
+     */
+    submittedByType?: AgentServiceListAgentFeedbackSubmittedByType;
+    /**
+     * Limit feedback to this agent's judge, including archived judges.
+     */
+    judgeId?: string;
+    /**
+     * Only include feedback flagged for review.
+     */
+    reviewableOnly?: boolean;
+    /**
      * When set to true you may use more of your alloted API rate-limit
      */
     includeInfo?: boolean;
@@ -206,6 +219,7 @@ export interface AgentUnpublishParams {
 }
 export declare class Agents {
     private readonly _client;
+    readonly judges: AgentJudges;
     readonly schedules: AgentSchedules;
     readonly skills: AgentSkills;
     readonly variations: AgentVariations;

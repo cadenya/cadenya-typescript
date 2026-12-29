@@ -302,6 +302,11 @@ export interface ObjectiveListEventsParams {
      *  matches exactly (AND semantics).
      */
     labels?: string;
+    /**
+     * Return only conversation events from the window and inclusive sequence
+     *  cutoff used to produce this objective's judge feedback.
+     */
+    judgementFeedbackId?: string;
 }
 export interface ObjectiveStreamEventsParams {
     /**
@@ -504,7 +509,7 @@ export interface ObjectiveContinueParams {
     workspaceId?: string;
     /**
      * When false, the objective must be waiting and the message is sent immediately.
-     *  When true, a waiting objective still receives the message immediately; an
+     *  When true, a waiting or idle objective still receives the message immediately; an
      *  objective whose agent loop is busy queues it instead, and the agent picks it
      *  up before its next assistant turn. Queued messages can be listed and removed
      *  until then.
